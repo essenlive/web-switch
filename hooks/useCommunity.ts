@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { nip19 } from 'nostr-tools';
-import { getMyPubkey, listMyScoreUrls, publishScore, resetKey, unpublishScore } from '@/lib/nostr';
+import { getMyPubkey, listMyScoreUrls, publishScore, resetKey, syncMyScores, unpublishScore } from '@/lib/nostr';
 import { loadHighscores, removeHighscore as removeLocalHighscore, wipeProfile, type Highscore } from '@/lib/profile';
 import { loadSettings, saveSettings, NICKNAME_RE, MAX_FRIENDS, type CommunitySettings } from '@/lib/communityStorage';
 import { parseFriendCode } from '@/lib/links';
+
+let synced = false;
 
 export function useCommunity() {
   const [settings, setSettings] = useState<CommunitySettings>({ nickname: null, following: [] });
@@ -13,7 +15,11 @@ export function useCommunity() {
   const [highscores, setHighscores] = useState<Highscore[]>([]);
 
   // In an effect, never during render (SSR hydration)
-  useEffect(() => { setSettings(loadSettings()); setMyPubkey(getMyPubkey()); setHighscores(loadHighscores()); }, []);
+  useEffect(() => {
+    setSettings(loadSettings()); setMyPubkey(getMyPubkey()); setHighscores(loadHighscores());
+    // once per page load: scores published from another device with the same key
+    if (!synced) { synced = true; syncMyScores().then(changed => changed && setHighscores(loadHighscores())); }
+  }, []);
 
   const update = (s: CommunitySettings) => { setSettings(s); saveSettings(s); };
 

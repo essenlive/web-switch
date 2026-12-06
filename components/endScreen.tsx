@@ -1,10 +1,12 @@
+import type { Direction } from "@/lib/switchMachine"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { Share2, CircleArrowRight } from "lucide-react"
+import { Share2, CircleArrowRight, Dices } from "lucide-react"
 import { useToast } from "@/hooks/useToast"
-import { AnimatePresence, m } from "motion/react"
+import { m } from "motion/react"
 import { getMatrixString } from "@/lib/matrixHelpers"
 import { ScopedLeaderboard } from "@/components/leaderboard"
+import { Action, GridActions } from "@/components/gridActions"
 
 export function EndScreen({
     className,
@@ -14,7 +16,11 @@ export function EndScreen({
     url,
     restart,
     initialCanva,
+    solver = false,
+    moves = [] as Direction[],
+    times,
     lost = false,
+    randomUrl = null as string | null,
     area = 0,
     ...props
 }) {
@@ -43,46 +49,51 @@ export function EndScreen({
 
 
     const best = highscore === null ? score : Math.min(score, highscore)
-    const headline = lost ? `You got it down to ${area} tiles.` : highscore === null
+    const headline = solver ? (bestRank !== null && bestRank < 1000 && score < bestRank ? `${bestRank - score} fewer than your best.` : "Can you beat it?") : lost ? `You got it down to ${area} tiles.` : highscore === null
         ? "First score on the board."
         : score < highscore ? `New best, ${highscore - score} fewer than before.`
         : score === highscore ? "You matched your best."
         : `Best is ${highscore}. ${score - highscore} to beat.`
 
+    // No exit animation: an absolutely positioned leaver used to sit on top of the grid coming back
     return (
-        <AnimatePresence>
-
-        { visible && (
+        visible && (
         <m.div 
             key="endScreen"
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, position: "absolute" }}
             transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
             className={cn("flex flex-col gap-2", className)} {...props}>
 
             <div className="flex flex-col p-4 bg-background rounded-lg gap-3">
                 <div>
-                    <p className="text-sm text-muted-foreground">{lost ? "outgrown after" : "solved in"}</p>
+                    <p className="text-sm text-muted-foreground">{lost ? "outgrown after" : solver ? "solved by the solver in" : "solved in"}</p>
                     <p className="text-6xl font-extrabold leading-none tracking-tight">
                         {score} <span className="text-2xl font-bold text-muted-foreground">moves</span>
                     </p>
                 </div>
                 <p className="text-xl">{headline}</p>
-                <div className="flex gap-2">
+                {!solver && <div className="flex gap-2">
                     <Button className="text-base grow" onClick={() => copyToClipboard()}>
                         <Share2 /> Share {best === score ? "result" : "best"}
                     </Button>
-                </div>
+                </div>}
             </div>
 
             <ScopedLeaderboard url={url} />
 
-            <Button className="h-14 justify-between text-xl font-bold" onClick={restart}>
-                Play again
-                <CircleArrowRight />
-            </Button>
-        </m.div>)}
-        </AnimatePresence>
+            {/* The solver page has its own bar under this card */}
+            {!solver && (
+                <div className="flex gap-2">
+                    <Button className="h-14 grow justify-between text-xl font-bold" onClick={restart}>
+                        Play again
+                        <CircleArrowRight />
+                    </Button>
+                    <GridActions url={url} hide={['play']} replay={{ query: url, moves, times }}>
+                        {randomUrl && <Action href={randomUrl} label="New random grid" Icon={Dices} />}
+                    </GridActions>
+                </div>
+            )}
+        </m.div>)
     )
 }

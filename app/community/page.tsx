@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useCommunity } from '@/hooks/useCommunity';
 import { loadSettings, saveSettings, type Following } from '@/lib/communityStorage';
-import { exportKey, fetchMyNickname, importKey } from '@/lib/nostr';
+import { exportKey, fetchMyNickname, importKey, syncMyScores } from '@/lib/nostr';
 import { keyLink, parseKeyLink } from '@/lib/links';
 
 type Section = 'nickname' | 'friends' | 'backup' | 'danger';
@@ -59,7 +59,7 @@ export default function Community() {
 
   const confirmImport = async () => {
     if (pendingImport && importKey(pendingImport.nsec)) {
-      const nickname = await fetchMyNickname();
+      const [nickname] = await Promise.all([fetchMyNickname(), syncMyScores()]);
       saveSettings({ nickname, following: pendingImport.friends.length ? pendingImport.friends : loadSettings().following });
       location.reload();
     } else { setPendingImport(null); say('backup', 'That secret key is not valid', true); }

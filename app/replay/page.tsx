@@ -8,7 +8,7 @@ import { Pause, Play, RotateCcw, StepBack, StepForward } from 'lucide-react'
 import { Grid } from '@/components/grid'
 import { InputList } from '@/components/inputList'
 import { ReplayChart } from '@/components/replayChart'
-import { Records } from '@/components/records'
+import { GridActions, RecordsTray } from '@/components/gridActions'
 import { Button } from '@/components/ui/button'
 import { buildFrames, parseReplayInput } from '@/lib/replay'
 
@@ -87,7 +87,10 @@ function ReplayPage() {
             <Grid className="" canva={frame.canva} canvaIndexes={frame.canvaIndexes} cursor={frame.cursor} lastMove={frame.move} moveId={index} />
           </div>
 
-          <Records url={request!.query} className="justify-around p-3 bg-background rounded-lg" />
+          <div className="flex gap-2">
+            <GridActions url={request!.query} hide={['ranking']} />
+            <RecordsTray url={request!.query} className="grow" />
+          </div>
 
           {playError && <p role="alert" className="p-3 text-sm bg-background rounded-lg text-destructive">{playError} The replay stops at move {last}.</p>}
 

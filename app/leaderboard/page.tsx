@@ -1,9 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Leaderboard } from '@/components/leaderboard';
+import { Leaderboard, RankingHeader } from '@/components/leaderboard';
 import { Standings } from '@/components/standings';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -12,7 +11,9 @@ import { useCommunity } from '@/hooks/useCommunity';
 import { useCommunityScores } from '@/hooks/useCommunityScores';
 import { Label } from '@/components/ui/label';
 import { getDailyString } from '@/lib/utils';
-import { modeOfUrl, parseGrid } from '@/lib/highscores';
+import { parseGrid } from '@/lib/highscores';
+import Link from 'next/link';
+import { GridActions, playPath } from '@/components/gridActions';
 
 const CS = '6x8';
 const toDay = (d: string) => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`; // YYYYMMDD -> YYYY-MM-DD
@@ -22,7 +23,6 @@ const VIEWS: { id: View; label: string }[] = [
   { id: 'time', label: 'Time challenge' },
   { id: 'grid', label: 'Specific grid' },
 ];
-const playPath = (url: string) => `${modeOfUrl(url) === 'random' ? '/r' : '/g'}${url}`;
 
 export default function LeaderboardPage() {
   const params = useSearchParams();
@@ -32,7 +32,7 @@ export default function LeaderboardPage() {
   const [gridText, setGridText] = useState(shared ?? '');
   const [month, setMonth] = useState('');
   const [world, setWorld] = useState(false);
-  const [tab, setTab] = useState<'standings' | 'puzzles'>(shared ? 'puzzles' : 'standings');
+  const [tab, setTab] = useState<'standings' | 'puzzles'>('puzzles');
   const today = toDay(getDailyString());
   useEffect(() => { setDay(today); setMonth(monthOf(today)); }, [today]);
 
@@ -46,21 +46,18 @@ export default function LeaderboardPage() {
   const authors = world ? null : [...(nickname && myPubkey ? [myPubkey] : []), ...following.map(f => f.pubkey)];
   const { scores, isLoading } = useCommunityScores(urls, authors);
 
+  const header = <RankingHeader world={world} setWorld={setWorld} />;
+
   return (
     <div className="flex flex-col gap-2">
       <h1 className="sr-only">Leaderboard</h1>
-      <div role="group" aria-label="Ranking scope" className="flex gap-2">
-        <Button className="h-11 grow text-base rounded-lg" variant={world ? 'outline' : 'default'} aria-pressed={!world} onClick={() => setWorld(false)}>My community</Button>
-        <Button className="h-11 grow text-base rounded-lg" variant={world ? 'default' : 'outline'} aria-pressed={world} onClick={() => setWorld(true)}>World</Button>
-      </div>
-
-      <div role="group" aria-label="Leaderboard tab" className="flex gap-2">
+      <div role="group" aria-label="Leaderboard section" className="flex gap-2">
         {(['standings', 'puzzles'] as const).map(t => (
           <Button key={t} className="h-11 grow capitalize" variant={tab === t ? 'default' : 'outline'} aria-pressed={tab === t} onClick={() => setTab(t)}>{t}</Button>
         ))}
       </div>
 
-      {tab === 'standings' && <Standings today={today} world={world} />}
+      {tab === 'standings' && <Standings today={today} world={world} header={header} />}
 
       {tab === 'puzzles' && <div className="flex flex-col gap-3 p-4 bg-background rounded-lg">
             <div role="group" aria-label="Leaderboard mode" className="flex flex-wrap gap-2">
@@ -73,7 +70,6 @@ export default function LeaderboardPage() {
                 <Label htmlFor="grid">Paste a grid link, a seed or a ?s=…&amp;cs=… query</Label>
                 <div className="flex gap-2">
                   <Input id="grid" className="h-11 min-w-0" value={gridText} autoComplete="off" aria-invalid={!!gridText && !gridUrl} onChange={e => setGridText(e.target.value)} />
-                  {url && <Button asChild className="h-11 shrink-0"><Link href={playPath(url)}>Play this grid</Link></Button>}
                 </div>
                 {gridText && !gridUrl && <p role="status" className="text-destructive font-bold">That is not a valid grid.</p>}
               </>
@@ -81,12 +77,17 @@ export default function LeaderboardPage() {
               <>
                 <ScoreCalendar month={month} today={today} day={day} suffix={suffix} scores={scores} myPubkey={myPubkey} world={world}
                   onMonth={setMonth} onDay={d => { setDay(d); setMonth(monthOf(d)); }} />
-                {url && <Button asChild className="h-11"><Link href={playPath(url)}>Play {day}</Link></Button>}
               </>
+            )}
+            {url && (
+              <div className="flex gap-2">
+                <Button asChild className="h-11 grow"><Link href={playPath(url)}>{view === 'grid' ? 'Play this grid' : `Play ${day}`}</Link></Button>
+                <GridActions url={url} hide={['play', 'ranking']} />
+              </div>
             )}
       </div>}
 
-      {tab === 'puzzles' && url && <Leaderboard url={url} all={scores} isLoading={isLoading} />}
+      {tab === 'puzzles' && url && <Leaderboard url={url} all={scores} isLoading={isLoading} header={header} />}
     </div>
   );
 }

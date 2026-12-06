@@ -48,7 +48,7 @@ export function Variants({ variants, setVariants, mode, picked, setPicked, locke
       </div>
       {variants.map(v => (
         <div key={v.id} className="flex flex-col gap-2 rounded-md border p-2">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <input
               type={mode === 'one' ? 'radio' : 'checkbox'}
               name="engine" aria-label={`Use ${v.label}`}
@@ -59,7 +59,7 @@ export function Variants({ variants, setVariants, mode, picked, setPicked, locke
             <input
               value={v.label} disabled={locked} aria-label="Name"
               onChange={e => update(v.id, o => ({ ...o, label: e.target.value }))}
-              className="grow min-w-0 bg-transparent text-sm font-bold"
+              className="grow basis-28 min-w-0 bg-transparent text-sm font-bold"
             />
             <span className="text-xs text-muted-foreground shrink-0">{v.kind}</span>
             <Button variant={open === v.id ? 'default' : 'secondary'} size="icon" aria-label={`Options of ${v.label}`} aria-pressed={open === v.id} onClick={() => setOpen(open === v.id ? null : v.id)}><SlidersHorizontal /></Button>

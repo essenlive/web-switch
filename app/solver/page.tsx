@@ -5,7 +5,6 @@ import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Grid } from '@/components/grid'
-import { Records } from '@/components/records'
 import { Button } from '@/components/ui/button'
 import { matrixFromParams } from '@/lib/matrixHelpers'
 import { BENCH_GRIDS, benchGrid } from '@/lib/solver/benchGrids'
@@ -21,7 +20,6 @@ const Learn = dynamic(() => import('./learn'), { loading: () => <p className="p-
 function SolverTool() {
   const params = useSearchParams()
   const router = useRouter()
-  const [tab, setTab] = useState<'run' | 'benchmark'>('run')
   const [variants, setVariants] = useState(freshVariants)
   // ?e=<engine id> opens the tool with that engine chosen (the explanation links here)
   const [runPick, setRunPick] = useState(() => { const e = params.get('e'); return e && freshVariants().some(v => v.id === e) ? [e] : ['beam'] })
@@ -52,6 +50,9 @@ function SolverTool() {
           </h2>
           <Link href="/solver" className="shrink-0 text-sm font-bold underline underline-offset-4">How it works</Link>
         </div>
+        <details open={!grid}>
+          <summary className="cursor-pointer text-sm font-bold rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Change grid</summary>
+          <div className="flex flex-col gap-2 pt-2">
         <label className="text-xs text-muted-foreground">Benchmark grid
           <select value={benchId ?? (hasGrid ? 'custom' : '')} onChange={e => { if (e.target.value && e.target.value !== 'custom') open(benchGrid(e.target.value).query) }} className={field}>
             <option value="" disabled>Pick a grid</option>
@@ -68,24 +69,18 @@ function SolverTool() {
           </label>
           <Button type="submit" variant="secondary" disabled={!customSeed}>Use</Button>
         </form>
+          </div>
+        </details>
         {hasGrid && !validParams && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        {grid && <Grid canva={input.canva} canvaIndexes={indexes} cursor={{ x: 0, y: 0, value: 1 }} />}
       </div>
 
-      {grid && !benchId && <Records url={input.url} className="justify-around p-3 bg-background rounded-lg" />}
+      <Run board={grid && <Grid canva={input.canva} canvaIndexes={indexes} cursor={{ x: 0, y: 0, value: 1 }} />} grid={grid} variants={variants} setVariants={setVariants} picked={runPick} setPicked={setRunPick} />
 
-      <div className="flex gap-2" role="group" aria-label="Mode">
-        <Button className="grow" variant={tab === 'run' ? 'default' : 'secondary'} aria-pressed={tab === 'run'} onClick={() => setTab('run')}>Run</Button>
-        <Button className="grow" variant={tab === 'benchmark' ? 'default' : 'secondary'} aria-pressed={tab === 'benchmark'} onClick={() => setTab('benchmark')}>Benchmark</Button>
-      </div>
-
-      {/* Both stay mounted, so a run or a table survives a look at the other tab */}
-      <div className={tab === 'run' ? '' : 'hidden'}>
-        <Run grid={grid} variants={variants} setVariants={setVariants} picked={runPick} setPicked={setRunPick} />
-      </div>
-      <div className={tab === 'benchmark' ? '' : 'hidden'}>
-        <Benchmark variants={variants} setVariants={setVariants} picked={benchPick} setPicked={setBenchPick} />
-      </div>
+      {/* Stays mounted when closed, so a running benchmark survives */}
+      <details className="p-4 bg-background rounded-lg">
+        <summary className="cursor-pointer text-xl font-bold rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Benchmark</summary>
+        <div className="pt-2"><Benchmark variants={variants} setVariants={setVariants} picked={benchPick} setPicked={setBenchPick} /></div>
+      </details>
     </div>
   )
 }

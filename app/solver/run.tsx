@@ -1,12 +1,16 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import Link from 'next/link'
+import { CircleArrowRight, Square } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { EngineSpec } from '@/lib/solver/engines'
 import type { GAStats } from '@/lib/solver/ga'
 import { useSolverWorker } from './useSolverWorker'
 import { Variants } from './variants'
+import { GridActions, RecordsTray } from '@/components/gridActions'
+import { EndScreen } from '@/components/endScreen'
+import { readBest } from '@/lib/profile'
+import { parseMoves } from '@/lib/replay'
 
 export interface SolverGrid { canva: number[][]; url: string; seed: string }
 
@@ -28,7 +32,8 @@ function Chart({ points, max, label }: { points: [number, number][], max: number
   )
 }
 
-export function Run({ grid, variants, setVariants, picked, setPicked }: {
+export function Run({ board, grid, variants, setVariants, picked, setPicked }: {
+  board: React.ReactNode
   grid: SolverGrid | null
   variants: EngineSpec[]
   setVariants: (v: EngineSpec[]) => void
@@ -62,25 +67,27 @@ export function Run({ grid, variants, setVariants, picked, setPicked }: {
     })
   }
 
+  const real = !!grid && !grid.seed.startsWith('bench-') // benchmark grids are not real games: no records, no leaderboard
   const total = grid ? grid.canva.length * grid.canva[0].length : 0
-  const replay = grid && stats?.won ? `/replay${grid.url}&i=${stats.solution}` : null
+  const solved = real && !!stats?.won && !running
   const status = running ? (stats?.won ? 'improving' : 'searching') : stats?.won ? 'solved' : stats ? 'stopped' : 'idle'
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-col gap-2 p-4 bg-background rounded-lg">
-        <Variants variants={variants} setVariants={setVariants} mode="one" picked={picked} setPicked={setPicked} locked={running} />
-        <label className="text-xs text-muted-foreground">Time limit in seconds (0: until stopped)
-          <input type="number" min={0} step={5} value={seconds} disabled={running} onChange={e => setSeconds(Math.max(0, Number(e.target.value)))} className="w-full p-2 rounded-md border bg-background text-foreground disabled:opacity-60" />
-        </label>
-        <div className="flex gap-2">
-          {running
-            ? <Button className="grow" onClick={halt}>Stop</Button>
-            : <Button className="grow" disabled={!grid} onClick={go}>{stats ? 'Restart' : 'Start'}</Button>}
-          {replay && <Button asChild variant="secondary" className="grow"><Link href={replay}>Replay solution</Link></Button>}
-        </div>
-        {!grid && <p className="text-sm text-muted-foreground">Pick a grid above.</p>}
+      {/* Solved: the game's end screen takes the place of the grid */}
+      {solved
+        ? <EndScreen className="" visible solver score={stats!.moves} highscore={readBest(grid!.url)} url={grid!.url} restart={halt} initialCanva={grid!.canva} times={undefined} moves={parseMoves(stats!.solution) ?? []} />
+        : board && <div className="flex flex-col p-4 bg-background rounded-lg">{board}</div>}
+
+      {/* The one bar of this screen: play / replay the grid, start the solver; records -> leaderboard below */}
+      <div className="flex gap-2">
+        {real && <GridActions url={grid.url} hide={['ranking', 'solver']} replay={solved ? { query: grid.url, moves: parseMoves(stats!.solution) ?? [], times: undefined } : undefined} />}
+        {running
+          ? <Button className="h-auto min-h-12 grow justify-between px-4 text-xl font-bold" onClick={halt}>Stop <Square /></Button>
+          : <Button className="h-auto min-h-12 grow justify-between px-4 text-xl font-bold" disabled={!grid} onClick={go}>{stats ? 'Restart solver' : 'Start solver'} <CircleArrowRight /></Button>}
       </div>
+      {real && <RecordsTray url={grid.url} />}
+      {!grid && <p className="text-sm text-muted-foreground">Pick a grid above.</p>}
 
       <div className="grid grid-cols-4 gap-2">
         {[
@@ -116,6 +123,16 @@ export function Run({ grid, variants, setVariants, picked, setPicked }: {
           {stats.solution}
         </p>
       )}
+
+      <details className="p-4 bg-background rounded-lg">
+        <summary className="cursor-pointer text-xl font-bold rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Options · {variant.label}</summary>
+        <div className="flex flex-col gap-2 pt-2">
+          <Variants variants={variants} setVariants={setVariants} mode="one" picked={picked} setPicked={setPicked} locked={running} />
+          <label className="text-xs text-muted-foreground">Time limit in seconds (0: until stopped)
+            <input type="number" min={0} step={5} value={seconds} disabled={running} onChange={e => setSeconds(Math.max(0, Number(e.target.value)))} className="w-full p-2 rounded-md border bg-background text-foreground disabled:opacity-60" />
+          </label>
+        </div>
+      </details>
     </div>
   )
 }

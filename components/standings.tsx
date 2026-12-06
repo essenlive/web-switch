@@ -19,7 +19,7 @@ const lastDays = (today: string) => Array.from({ length: WINDOW }, (_, i) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 });
 
-export function Standings({ today, world }: { today: string; world: boolean }) {
+export function Standings({ today, world, header }: { today: string; world: boolean; header?: React.ReactNode }) {
   const { nickname, following, myPubkey, addFollowing, removeFollowing } = useCommunity();
   const [mode, setMode] = useState(MODES[0]);
   const urls = today ? lastDays(today).map(d => dayUrl(d, mode.suffix)) : [];
@@ -29,6 +29,7 @@ export function Standings({ today, world }: { today: string; world: boolean }) {
 
   return (
     <div className="flex flex-col gap-3 p-4 bg-background rounded-lg">
+      {header}
       <div role="group" aria-label="Standings mode" className="flex flex-wrap gap-2">
         {MODES.map(m => (
           <Button key={m.id} className="h-11" variant={mode.id === m.id ? 'default' : 'outline'} aria-pressed={mode.id === m.id} onClick={() => setMode(m)}>{m.label}</Button>

@@ -11,10 +11,10 @@ import { formatRank, type CommunityScore } from '@/lib/scoreEvent';
 import { replayLink } from '@/lib/replay';
 
 // relative z-10: stays clickable above the stretched link of a leaderboard that has an `href`
-const iconBtn = 'relative z-10 inline-flex shrink-0 cursor-pointer rounded-sm p-1 text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+const iconBtn = 'relative z-10 inline-flex shrink-0 cursor-pointer rounded-sm p-2 -m-1 text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 // With `href`, the whole card leads there (a stretched link behind the scores; their own buttons and links stay usable)
-export function Leaderboard({ url, all, isLoading, href }: { url: string; all: CommunityScore[]; isLoading: boolean; href?: string }) {
+export function Leaderboard({ url, all, isLoading, href, header }: { url: string; all: CommunityScore[]; isLoading: boolean; href?: string; header?: React.ReactNode }) {
   const { nickname, following, myPubkey, addFollowing, removeFollowing, removeHighscore } = useCommunity();
   const scores = all.filter(s => s.url === url);
   const [removedUrl, setRemovedUrl] = useState<string | null>(null); // the relays do not echo our own removal back
@@ -22,6 +22,7 @@ export function Leaderboard({ url, all, isLoading, href }: { url: string; all: C
   return (
     <div className="relative flex flex-col gap-3 p-4 bg-background rounded-lg">
       {href && <Link href={href} aria-label="Open the leaderboard of this puzzle" className="absolute inset-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />}
+      {header}
       {!nickname && (
         <p><Link href="/community" className="relative z-10 underline font-bold">Pick a nickname</Link> to publish your scores.</p>
       )}
@@ -71,13 +72,19 @@ export function ScopedLeaderboard({ url }: { url: string }) {
   const [world, setWorld] = useState(false);
   const authors = world ? null : [...(nickname && myPubkey ? [myPubkey] : []), ...following.map(f => f.pubkey)];
   const { scores, isLoading } = useCommunityScores([url], authors);
+  const header = <RankingHeader world={world} setWorld={setWorld} className="relative z-10" />;
+  return <Leaderboard url={url} all={scores} isLoading={isLoading} href={`/leaderboard?u=${encodeURIComponent(url)}`} header={header} />;
+}
+
+// "Ranking" and the My community / World toggle: the top of every ranking block
+export function RankingHeader({ world, setWorld, className = '' }: { world: boolean; setWorld: (w: boolean) => void; className?: string }) {
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex gap-2">
-        <Button variant={world ? 'outline' : 'default'} onClick={() => setWorld(false)}>My community</Button>
-        <Button variant={world ? 'default' : 'outline'} onClick={() => setWorld(true)}>World</Button>
+    <div className={`flex items-center justify-between gap-2 ${className}`}>
+      <h2 className="text-xl font-bold">Ranking</h2>
+      <div role="group" aria-label="Ranking scope" className="flex gap-1">
+        <Button className="h-9" variant={world ? 'outline' : 'default'} aria-pressed={!world} onClick={() => setWorld(false)}>My community</Button>
+        <Button className="h-9" variant={world ? 'default' : 'outline'} aria-pressed={world} onClick={() => setWorld(true)}>World</Button>
       </div>
-      <Leaderboard url={url} all={scores} isLoading={isLoading} href={`/leaderboard?u=${encodeURIComponent(url)}`} />
     </div>
   );
 }

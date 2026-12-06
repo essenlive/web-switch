@@ -3,7 +3,7 @@ import { finalizeEvent, generateSecretKey, getPublicKey, type Event } from 'nost
 import { bytesToHex, hexToBytes } from 'nostr-tools/utils';
 import { nip19 } from 'nostr-tools';
 import { APP, SCORE_KIND, replay, TOMBSTONE, dTag, removalFromEvent, scoreFromEvent, type CommunityScore, type ScorePayload } from '@/lib/scoreEvent';
-import { STORAGE_KEYS } from '@/lib/profile';
+import { STORAGE_KEYS, readBest, saveHighscore } from '@/lib/profile';
 import { NICKNAME_RE } from '@/lib/communityStorage';
 
 export const RELAYS = ['wss://relay.damus.io', 'wss://nos.lol', 'wss://relay.primal.net'];
@@ -89,6 +89,31 @@ export async function listMyScoreUrls(): Promise<string[]> {
     }
     return [...live].filter(([d, e]) => removalFromEvent(e, d.slice(APP.length + 1)) === null).map(([d]) => d.slice(APP.length + 1));
   } catch { return []; }
+}
+
+// Brings the scores this identity published from another device onto this one (only missing or better ones). True if something changed.
+export async function syncMyScores(): Promise<boolean> {
+  const pk = getMyPubkey();
+  if (!pk) return false;
+  try {
+    const events = await getPool().querySync(RELAYS, { kinds: [SCORE_KIND], authors: [pk], '#t': [APP], limit: 500 }, { maxWait: 3000 });
+    const live = new Map<string, Event>(); // newest event per grid
+    for (const e of events) {
+      const d = e.tags.find(t => t[0] === 'd' && t[1]?.startsWith(`${APP}:`))?.[1];
+      if (d && (!live.has(d) || live.get(d)!.created_at < e.created_at)) live.set(d, e);
+    }
+    let changed = false;
+    for (const [d, e] of live) {
+      const url = d.slice(APP.length + 1);
+      const s = scoreFromEvent(e, url); // null for a removed or invalid score
+      const best = readBest(url);
+      if (!s || (best !== null && best <= s.rank)) continue;
+      const end = JSON.parse(e.content).end;
+      saveHighscore(url, s.rank, s.times ? { inputs: s.inputs, times: s.times, end } : s.inputs);
+      changed = true;
+    }
+    return changed;
+  } catch { return false; }
 }
 
 // Nickname of the newest score this identity published (the key alone does not carry it), null if none
