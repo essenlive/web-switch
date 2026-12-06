@@ -24,8 +24,10 @@ The board is `number[][]` (values 1–4, row 0 at the bottom of the display). Th
 | Social | [hooks/useCommunity.ts](../hooks/useCommunity.ts), [lib/communityStorage.ts](../lib/communityStorage.ts), [lib/links.ts](../lib/links.ts) | Nickname, friends (max 30, `MAX_FRIENDS`, so the key + friends transfer link fits one QR code), friend/key links. |
 | Leaderboard | [hooks/useCommunityScores.ts](../hooks/useCommunityScores.ts), [components/leaderboard.tsx](../components/leaderboard.tsx) | Subscribe, dedupe per pubkey, sort ascending. |
 | UI | [components/](../components) (`grid`, `score`, `endScreen`, `inputList`, `helpScreen`, …) | Presentational; props only, no machine access. |
+| Records | [components/records.tsx](../components/records.tsx) | World / community / own best of a grid with the owner's name; used by the score bar, `/replay` and `/solver` (reads the leaderboard hooks itself). |
 | Input | [hooks/use-controls.ts](../hooks/use-controls.ts) | Arrow keys, space, swipe → callbacks. |
 | Entry | [app/page.tsx](../app/page.tsx), [next.config.ts](../next.config.ts) | Home cards; `/daily` and `/julie` redirects. |
+| Solver | [lib/solver/](../lib/solver), [app/solver/page.tsx](../app/solver/page.tsx) | Hidden page that searches for a short winning move list. See section 9. |
 
 Stack: Next.js (App Router, client pages), XState 5, Tailwind 4 + shadcn/Radix, `prando` for seeded randomness, `nostr-tools`. Tests: Vitest ([lib/scoreEvent.test.ts](../lib/scoreEvent.test.ts)).
 
@@ -128,3 +130,123 @@ URL `?s=…&cs=WxH&t=true` (seed required). Clock starts at the first move attem
 - The page sends `tick` every 250 ms and `at` with every move. Because growth depends only on `at` and the removals, a replay without ticks reaches the same states.
 - Payload adds `times` (one per input) and `end` (time of the loss, if lost). `scoreFromEvent` bounds them (integers, increasing, ≥ 50 ms apart, ≤ 30 min). **They are self-reported: a cheater can claim faster play.** This is the one part of the system that is not trustless.
 - Changing `growMs`, `MAX_SIDE` or `growLine` changes every shared time-challenge result.
+
+## 9. Solver (hidden page)
+
+A longer walkthrough of each method, with worked examples and diagrams, is in [SOLVER.md](SOLVER.md) (in French).
+
+`/solver` has two modes. **With a grid** (`?s=…&cs=WxH`, or `c=…`, the same params as a game, no `t`; `&e=<engine id>` chooses the engine) it is the tool: it searches for a short winning move list in the browser. **Without params** it is the explanation of the solvers (see "The explanation page" below). It is a tool, not a game mode: nothing links to it, the layout sets `robots: noindex`, and it never touches the local highscores. The best solution is opened in `/replay` through the usual link (`/replay{url}&i={moves}`). It can also publish its best solution to the leaderboard as `the-bot` (see "Publishing as the-bot" below).
+
+| File | Role |
+|---|---|
+| [lib/solver/simulate.ts](../lib/solver/simulate.ts) | Allocation-free copy of the rules (`step`, `isWon`, `nearness`). No imports, so it runs in a worker and in node. |
+| [lib/solver/simulate.test.ts](../lib/solver/simulate.test.ts) | Plays thousands of random moves through both this simulator and the real machine, comparing grid, cursor, held tile, accepted/ignored and win after every move. |
+| [lib/solver/ring.ts](../lib/solver/ring.ts) | The cursor ring and its slots: `applySlot` (walk to a slot and push), `slotLetters`, `walkDistance`. See "Pushes instead of moves". |
+| [lib/solver/ga.ts](../lib/solver/ga.ts) | `createGA(canva, options).step()`: one generation per call, returns `GAStats`. Pure and seeded (mulberry32), same grid and seed give the same run. |
+| [lib/solver/beam.ts](../lib/solver/beam.ts) | `createBeam(canva, options).step()`: one layer of a beam search over pushes per call, same `GAStats`. Deterministic. |
+| [lib/solver/exact.ts](../lib/solver/exact.ts) | `solveExact`: exhaustive shortest solution (or a lower bound) for small grids. Used to measure the others, not shipped in the page. |
+| [lib/solver/ga.test.ts](../lib/solver/ga.test.ts), [ring.test.ts](../lib/solver/ring.test.ts), [beam.test.ts](../lib/solver/beam.test.ts) | `prune`; ring numbering and walks played move by move; `solveExact` against a search over single moves; the beam's solution played in the real machine. |
+| [lib/solver/bench.test.ts](../lib/solver/bench.test.ts) | The benchmark (skipped unless asked, see below). |
+| [lib/solver/worker.ts](../lib/solver/worker.ts) | Web Worker: runs `step()` in 100 ms slices, posts the stats, keeps improving after a win until it receives `stop`. |
+| [lib/solver/engines.ts](../lib/solver/engines.ts) | The engines as data: `ENGINE_PRESETS`, the option fields of each kind (`FIELDS`: label, hint, default), and `createEngine(kind, canva, options)`, which the worker and the benchmark both use. |
+| [lib/solver/benchGrids.ts](../lib/solver/benchGrids.ts) | The 13 fixed benchmark grids (`4x4:a` … `10x10:b`, seed `bench-<name>`). |
+| [app/solver/page.tsx](../app/solver/page.tsx) | Chooses between the two modes. The tool: grid picker (benchmark grids, or a seed and a size, or the link's params), the grid, then two tabs. |
+| [lib/solver/trace.ts](../lib/solver/trace.ts) | The exact search, a beam round and a list of moves with every step kept (`exactTrace`, `beamTrace`, `framesOf`, `decompose`), for the explanation page. `trace.test.ts` checks them against `solveExact` and `createBeam`. `createGA` also takes an `onGeneration` hook (a snapshot of each generation, no change to the run). |
+| [app/solver/learn/](../app/solver/learn) | The explanation page (see below). |
+| [app/solver/run.tsx](../app/solver/run.tsx) | **Run** tab: one engine on the grid, with an optional time limit, stats, two charts, the solution, the replay link. Posts to the-bot (never on benchmark grids). |
+| [app/solver/benchmark.tsx](../app/solver/benchmark.tsx) | **Benchmark** tab: tick grids and engines, a time per search, run them one after the other; table of moves (best of the row underlined, first solution and when, replay link per cell, average per engine), "Copy report". |
+| [app/solver/variants.tsx](../app/solver/variants.tsx) | The list of engine variants: pick (one, or several for the benchmark), rename, edit every option, duplicate, remove, reset. |
+| [app/solver/useSolverWorker.ts](../app/solver/useSolverWorker.ts) | One worker, a start cancels the previous run and its late messages are ignored. |
+
+### The explanation page
+
+`/solver` without params follows the four methods step by step on **one example grid**, `4x4:a` (optimum 10 moves), which stays next to the text: a column on the right on a wide screen, a band at the top on a phone. It is loaded on demand (`next/dynamic`), and written in English like the rest of the app.
+
+- `stage.tsx`: `Stage` is the object behind the grid (what it shows, the animated plays, a lock while something plays). Sections call `show()`; `board.tsx` only draws what the stage says. `usePlayer` steps through an exploration.
+- `index.tsx`: the layout and the scroll rule: the grid goes back to the section being read (the last one whose top passed the middle of the screen, or the last one at the bottom).
+- `stepper.tsx`: the guided steps of a section (a step can animate the grid; going back jumps to its end).
+- `sections/`: `terrain` (the rules, the last step is playable), `cost` (line costs, nearness, a slider over the optimum), `exact` (position by position, the 16 children, the buckets), `beam` (layer by layer, kept positions, effect of the width), `genetic` (a genome played gene by gene, the population, reproduction, stages), `push` (reading a gene on the ring), `compare` and `try` (links to the tool on the benchmark grids, with `&e=` choosing the engine).
+- `data.ts`: the example grid, its optimum, and the traces computed once. Tile colors and shapes come from the game themes (`bg-tile-*`).
+
+The French walkthrough in [SOLVER.md](SOLVER.md) and the standalone prototype in [explainer/](explainer/solveur-switch.html) describe the same content; the page is what is maintained.
+
+### Why a second copy of the rules
+
+The machine clones its whole context on every action, far too slow for millions of moves. `simulate.ts` keeps a flat `Uint8Array` (row-major, row 0 at the bottom like `canva`), the cursor and the held tile, and mutates them in place. **It must stay identical to `switchMachine.ts` and `matrixHelpers.ts`**, quirks included (for example the cursor `y` or `x` is decremented for whichever row or column is removed, and rows are removed before columns, one per pass). The equivalence test is what keeps the two in sync: if you change a rule in the game, it fails until the simulator follows. Time challenge is out of scope (no growth, no `tick`).
+
+### Pushes instead of moves (ring.ts)
+
+The cursor walks on a ring of `2 × (rows + cols) + 4` cells around the grid, and walking never changes the grid. So any list of moves is "walk, push, walk, push…", and the walk between two pushes can always be the shorter way round the ring without costing a move more. A **slot** is a ring cell that is not a corner (`2 × (rows + cols)` of them); `applySlot(state, slot)` teleports the cursor there and pushes, the cost being `walkDistance + 1`. Searching over slots loses no solution and drops every wasted cursor move; the tests check it (the optimum found over slots equals the one found by a search over single moves, and a slot played as letters gives the same position as `applySlot`).
+
+### Exact search (exact.ts)
+
+`solveExact` is a uniform-cost search over slots with every position remembered (`stateKey`, a 52-bit hash of grid, cursor and held tile), so the first win it pops is the optimum. It finishes on 4×4 and 5×5 in seconds, and gives up on bigger grids after `maxNodes` positions saying `lowerBound`. It is the yardstick of the benchmark.
+
+### Beam search (beam.ts)
+
+Layer by layer, every kept position is pushed in every slot; candidates are ranked with the same cost as the genetic search (`8 × tiles left + nearness + moves played`), deduplicated by `stateKey` (keeping the fewest moves), and the `width` cheapest make the next layer. A push that wins is pruned (`prune`) and kept if it is the shortest so far; a position that cannot beat the best solution is dropped. When a round has no layer left, the width doubles (25, 50, … 25 600) and the round starts again, then `done`. No randomness: same grid, same result. One `step()` is one layer, reported as `pass` = round and `stage` = layer.
+
+### How the genetic search works
+
+A **genome** is a fixed-length string of moves (0..3 = `u r d l`, the letters of a replay link). The game ignores a move it cannot play, so every genome is valid and needs no repair; only *accepted* moves count, and the solution string only contains those.
+
+**Fitness** (lower is better):
+- a win scores the moves played, so the search keeps shortening solutions;
+- anything else scores the best position reached along the genome: `tileWeight × tiles left + nearness + moveWeight × moves played`. The genome's *used* length is that best prefix; the tail keeps drifting and exploring.
+
+`nearness(state)` is the smooth term that gives the search a slope while "tiles left" is flat. To win you must remove `rows − 1` rows or `cols − 1` columns; each line costs its tiles that are not the majority colour of that line; the heuristic is the sum of the cheapest `n − 1` lines, taking the better of rows and columns. It is a guide, not a bound.
+
+**Operators.** Tournament selection of 3, elitism (2% of the population, at least 2). Single-point crossover, only between genomes that share the same starting position (a tail is meaningless from another position). Mutations keep the head and change what follows: a different move, insert, delete, or redo of 2–8 moves; half of them fall inside the used prefix, half in the tail.
+
+**Stages (beam of GAs).** One long genome is hard on 8×8, so the game can be solved `length` genes at a time. `maxStages = 1` is the plain GA instead: one stage that never ends by itself (`generations` is ignored), only a win restarts it.
+1. A *stage* evolves genomes from a pool of starting positions (the grid itself for stage 0) for `generations` generations. Genomes are spread round-robin over the pool.
+2. At the end of the stage, the best `beam` *distinct* positions reached (deduplicated by a hash of grid, cursor and held tile) become the pool of the next stage, each with the moves that lead to it.
+3. A win ends the *pass*. The next pass starts over from the grid and can only win with fewer moves than the best solution (longer attempts are scored `HOPELESS` and cut off early).
+4. A pass also starts over after 3 stages without progress or `maxStages` stages.
+
+**Push genes.** With `pushes: true` a gene is a push, not a move: a byte around 128 read as a signed distance along the ring from the cursor (small distances are the most likely), and `length` counts pushes. It gave worse results than plain moves with long stages, and about the same with short ones (6 to 10 pushes). It is kept as an option, not used by the page.
+
+**Pruning.** Every winning solution goes through `prune(canva, moves)` before it is kept: it repeatedly removes any run of 1 to 8 moves whose removal still wins with fewer moves (an `ud` in a side column, an `lr` along an edge…), until nothing can be cut. The GA is blind to these detours because the tail of a genome is free; pruning cleans them. `prune` replays moves on the simulator, so `GAStats.solution` is always a clean list of accepted moves.
+
+Engine defaults: population 1000, length 50, beam 100, generations 15, maxStages 30, tileWeight 8, moveWeight 1, seed 1. The page starts from its first preset (population 1500, 60 moves, 1 stage) and offers others (staged 60 moves, staged fast for small grids 400 / 50, staged for large grids 1000 / 100, single stage 80 moves); editing a field switches the menu to "Custom". Fields are locked while running.
+
+### Publishing as the-bot
+
+When the page reaches a solution shorter than the last one it sent, it calls `publishBotScore(url, solution)` ([lib/nostr.ts](../lib/nostr.ts)). That function does nothing unless `NEXT_PUBLIC_BOT_NSEC` is set (an `nsec`, put in `.env.local`, which `.gitignore` excludes). Then it:
+1. replays the solution with `replay()` and drops it if it does not win;
+2. reads the bot's own published score for that grid and drops the solution unless it beats it (the event is replaceable, so a worse one would overwrite the best);
+3. publishes a normal score event (kind `30078`, nickname `the-bot`), identical to a human one. It then shows on the leaderboards and in the `Records` bars as the world record holder.
+
+**Security: `NEXT_PUBLIC_` variables are inlined into the JavaScript sent to every visitor.** Set the key only in a local `.env.local` and run the page locally. If it is set in the environment of a deployed build, anyone can read the bot's secret key in the bundle.
+
+### Benchmark and results
+
+Two ways to run it. The **Benchmark** tab of `/solver` runs any variant of any engine (every option editable, variants duplicable) on any of the grids, one search at a time on one worker, and shows a table with a text report to copy. The exact search only runs on grids of 25 tiles or less. Timings there are comparable with each other, not with the script, which runs in node on the engines flagged `reference` in [engines.ts](../lib/solver/engines.ts).
+
+`npm run solver:bench` ([bench.test.ts](../lib/solver/bench.test.ts), vitest, skipped unless `SOLVER_BENCH` is set, which the script does) runs every engine on a fixed set of grids (`generateRandomMatrix('bench-<name>', rows, cols)`) for `SOLVER_SECONDS` seconds each (default 10) and prints the moves of the best solution at the end and when the first one appeared. `SOLVER_GRIDS=8x8,10x10` and `SOLVER_ENGINES=beam,ga-staged` filter; `SOLVER_OUT=report.txt` also writes the report to a file, because vitest hides the console of passing tests. For grids up to 5×5 it also prints the optimum from `solveExact`.
+
+Moves of the best solution after 10 s (one core, node):
+
+| Grid | Optimum | ga-single | ga-staged | ga-push | beam |
+|---|---|---|---|---|---|
+| 4×4 a / b | 10 / 13 | 10 / 13 | 10 / 13 | 10 / 13 | 10 / 13 |
+| 5×5 a / b | 18 / 18 | 18 / 19 | 18 / 18 | 18 / 18 | 18 / 18 |
+| 6×6 a / b / c | ? | 42 / 27 / 40 | 38 / 29 / 34 | 37 / 31 / 37 | **32 / 27 / 37** |
+| 8×8 a / b / c / d | ? | none | 96 / 95 / **59** / 81 | 105 / 90 / 77 / 68 | **78 / 78** / 66 / **61** |
+| 10×10 a / b | ? | none | none | none | **217 / 147** |
+
+- `ga-single`: population 1500, 60 moves, one stage (the page's first preset). `ga-staged`: 1000 / 50 moves / 30 stages. `ga-push`: 1000 / 8 pushes / 30 stages / `pushes`. `beam`: defaults.
+- Small grids are not a problem: every engine is within one move of the optimum.
+- From 6×6 up the beam is the best on average, finds a first solution in under 0.3 s even on 10×10, and is the only one that wins at all on 10×10 in 10 s. The genetic searches win some 8×8 grids by a few moves (8×8 c).
+- 10×10 solutions of 150 to 220 moves are certainly far from the optimum: the heuristic, not the time, is the limit there.
+- The staged genetic search on its own, before the beam existed, averaged 99.5 moves on four other 8×8 grids (`bench0..3`); a move weight of 1 in the ranking was the one parameter that mattered (0 gave 126, 2 and above stalled some grids).
+
+### Known limits and ideas
+
+- Above 6×6 nobody knows the optimum, so there is no measure of the gap. A better exact search (an admissible bound on the moves left) would extend the yardstick.
+- Polishing: take the best solution and, for every window of 8 to 12 moves, search exhaustively for a shorter way to the same position (a generalisation of `prune`, which can only delete). Also restarts from a prefix of the best solution.
+- The heuristic (`nearness`) ignores the held tile and the walk to the useful slot. Improving it helps the beam most, and big grids most of all.
+- The beam keeps the cheapest positions only; it has no diversity. Keeping the best few of each kind of position (by tiles left, by lines near completion) is the usual fix.
+- `nearness` is recomputed from scratch for every candidate and is the main cost; a push changes one line (unless a line is removed), so it could be incremental. Several workers with different widths could share the best length.
+- `prune` is quadratic-ish and only looks at runs up to 8 moves.
+- A bot score is indistinguishable from a human one for `scoreFromEvent` (only the nickname differs). `MAX_MOVES = 500` caps what is accepted, so a longer solution would be rejected.
