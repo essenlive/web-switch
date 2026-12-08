@@ -88,9 +88,10 @@ export function EndScreen({
                         <Label htmlFor="record-message">New record: leave a message for your community</Label>
                         <div className="flex gap-2">
                             <Input id="record-message" value={message} maxLength={MAX_MESSAGE} autoComplete="off" placeholder="Optional, 140 characters" onChange={e => setMessage(e.target.value)} />
-                            <Button type="submit" disabled={!message.trim()}>Post</Button>
+                            <Button type="submit" disabled={!message.trim()} aria-label={`Post, ${message.length} of ${MAX_MESSAGE} characters`}>
+                                Post <span className="text-xs font-normal opacity-70 tabular-nums" aria-hidden>{message.length}/{MAX_MESSAGE}</span>
+                            </Button>
                         </div>
-                        <p className="text-xs text-muted-foreground text-right" aria-hidden>{message.length}/{MAX_MESSAGE}</p>
                     </form>
                 ))}
                 {!solver && <div className="flex gap-2">

@@ -32,7 +32,7 @@ export function Leaderboard({ url, all, isLoading, href, header }: { url: string
             const mine = s.pubkey === myPubkey;
             const friend = following.find(f => f.pubkey === s.pubkey);
             return (
-              <li key={s.pubkey} className={`grid grid-cols-2 items-center gap-2 ${mine ? 'font-bold' : ''}`}>
+              <li key={s.pubkey} className={`grid grid-cols-2 items-center gap-x-2 gap-y-0 ${mine ? 'font-bold' : ''}`}>
                 <span className="flex items-center gap-1 min-w-0">
                   <span className="truncate">{i + 1}. {friend?.label ?? s.nickname}</span>
                   {!mine && (friend ? (
@@ -56,7 +56,7 @@ export function Leaderboard({ url, all, isLoading, href, header }: { url: string
                     </button>
                   )}
                 </span>
-                {s.message && (mine || friend) && <p className="col-span-2 text-sm text-muted-foreground break-words">{s.message}</p>}
+                {s.message && (mine || friend) && <p className="col-span-2 -mt-1 text-xs font-normal text-muted-foreground break-words">{s.message}</p>}
               </li>
             );
           })}
