@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STORAGE_KEYS, loadHighscores, removeHighscore, wipeProfile } from '@/lib/profile';
+import { STORAGE_KEYS, loadHighscores, removeHighscore, saveHighscore, wipeProfile } from '@/lib/profile';
 
 const fakeStore = (init: Record<string, string>) => {
   const m = new Map(Object.entries(init));
@@ -27,6 +27,16 @@ describe('profile storage', () => {
     removeHighscore(daily, s);
     expect(loadHighscores(s).map(h => h.url)).toEqual([timed]);
     expect(s.m.get(STORAGE_KEYS.community)).toBeDefined();
+  });
+  it('keeps the message with its record, and a new record drops it', () => {
+    const s = seed();
+    saveHighscore(daily, 10, ['up'], 'first!', s);
+    expect(loadHighscores(s).find(h => h.url === daily)?.message).toBe('first!');
+    saveHighscore(daily, 8, ['up'], undefined, s);
+    expect(loadHighscores(s).find(h => h.url === daily)?.message).toBeUndefined();
+    saveHighscore(daily, 7, ['up'], 'again', s);
+    removeHighscore(daily, s);
+    expect(JSON.parse(s.m.get(STORAGE_KEYS.highscoreMessages)!)).toEqual({});
   });
   it('wipes everything', () => {
     const s = seed();

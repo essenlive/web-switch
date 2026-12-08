@@ -46,6 +46,13 @@ describe('scoreFromEvent', () => {
     expect(scoreFromEvent(sign({ v: 1, nickname: 'x'.repeat(21), inputs }), GRID)).toBeNull();
     expect(scoreFromEvent(sign({ v: 2, nickname: 'bob', inputs }), GRID)).toBeNull();
   });
+  it('keeps a message of 140 characters or less, rejects a longer one', () => {
+    expect(scoreFromEvent(sign({ v: 1, nickname: 'bob', inputs, message: ' gg ' }), GRID)?.message).toBe('gg');
+    expect(scoreFromEvent(sign({ v: 1, nickname: 'bob', inputs, message: 'x'.repeat(140) }), GRID)?.message).toHaveLength(140);
+    expect(scoreFromEvent(sign({ v: 1, nickname: 'bob', inputs, message: 'x'.repeat(141) }), GRID)).toBeNull();
+    expect(scoreFromEvent(sign({ v: 1, nickname: 'bob', inputs, message: 42 }), GRID)).toBeNull();
+    expect(scoreFromEvent(sign({ v: 1, nickname: 'bob', inputs }), GRID)?.message).toBeUndefined();
+  });
 });
 
 it('snapshot de la grille de seed connue (si ça casse, les défis partagés ont changé)', () => {

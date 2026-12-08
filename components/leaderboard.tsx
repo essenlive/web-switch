@@ -56,6 +56,7 @@ export function Leaderboard({ url, all, isLoading, href, header }: { url: string
                     </button>
                   )}
                 </span>
+                {s.message && (mine || friend) && <p className="col-span-2 text-sm text-muted-foreground break-words">{s.message}</p>}
               </li>
             );
           })}
