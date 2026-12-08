@@ -2,9 +2,9 @@ import { SimplePool } from 'nostr-tools/pool';
 import { finalizeEvent, generateSecretKey, getPublicKey, type Event } from 'nostr-tools/pure';
 import { bytesToHex, hexToBytes } from 'nostr-tools/utils';
 import { nip19 } from 'nostr-tools';
-import { APP, SCORE_KIND, replay, TOMBSTONE, dTag, removalFromEvent, scoreFromEvent, type CommunityScore, type ScorePayload } from '@/lib/scoreEvent';
-import { STORAGE_KEYS, readBest, saveHighscore } from '@/lib/profile';
-import { NICKNAME_RE } from '@/lib/communityStorage';
+import { APP, MAX_MESSAGE, SCORE_KIND, replay, TOMBSTONE, dTag, removalFromEvent, scoreFromEvent, type CommunityScore, type ScorePayload } from '@/lib/scoreEvent';
+import { STORAGE_KEYS, loadHighscores, readBest, saveHighscore, setMessage } from '@/lib/profile';
+import { NICKNAME_RE, loadSettings } from '@/lib/communityStorage';
 
 export const RELAYS = ['wss://relay.damus.io', 'wss://nos.lol', 'wss://relay.primal.net'];
 const KEY = STORAGE_KEYS.key;
@@ -30,13 +30,29 @@ export function importKey(nsec: string): boolean {
   } catch { return false; }
 }
 
+// A replaceable event keeps the highest created_at (ties go to the lowest id): republishing within the same second must still win
+const lastPublished = new Map<string, number>();
+
 export function publishScore(url: string, payload: Omit<ScorePayload, 'v'>): void {
   const sk = getSecretKey();
   if (!sk) return;
+  const created_at = Math.max(Math.floor(Date.now() / 1000), (lastPublished.get(url) ?? 0) + 1);
+  lastPublished.set(url, created_at);
   const event = finalizeEvent(
-    { kind: SCORE_KIND, created_at: Math.floor(Date.now() / 1000),
+    { kind: SCORE_KIND, created_at,
       tags: [['d', dTag(url)], ['t', APP]], content: JSON.stringify({ v: 1, ...payload }) }, sk);
   getPool().publish(RELAYS, event).forEach(p => p.catch(() => {})); // best effort, one relay is enough
+}
+
+// Attaches a note to the current record of this grid and publishes the record again with it. False if there is nothing to publish.
+export function postMessage(url: string, message: string): boolean {
+  const text = message.trim().slice(0, MAX_MESSAGE);
+  const { nickname } = loadSettings();
+  const h = loadHighscores().find(x => x.url === url);
+  if (!text || !nickname || !h?.inputs?.length) return false;
+  setMessage(url, text);
+  publishScore(url, { nickname, inputs: h.inputs, ...(h.times ? { times: h.times, end: h.end } : {}), message: text });
+  return true;
 }
 
 const BOT_LETTERS = { u: 'up', r: 'right', d: 'down', l: 'left' } as const;
@@ -109,7 +125,7 @@ export async function syncMyScores(): Promise<boolean> {
       const best = readBest(url);
       if (!s || (best !== null && best <= s.rank)) continue;
       const end = JSON.parse(e.content).end;
-      saveHighscore(url, s.rank, s.times ? { inputs: s.inputs, times: s.times, end } : s.inputs);
+      saveHighscore(url, s.rank, s.times ? { inputs: s.inputs, times: s.times, end } : s.inputs, s.message);
       changed = true;
     }
     return changed;

@@ -1,4 +1,8 @@
+import { useState } from "react"
 import type { Direction } from "@/lib/switchMachine"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { MAX_MESSAGE } from "@/lib/scoreEvent"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Share2, CircleArrowRight, Dices } from "lucide-react"
@@ -22,11 +26,15 @@ export function EndScreen({
     lost = false,
     randomUrl = null as string | null,
     area = 0,
+    canPostMessage = false,
+    messagePosted = false,
+    onMessage = undefined as ((message: string) => void) | undefined,
     ...props
 }) {
     // The stored best is a rank: >= 1000 is a lost game, so there is no winning score to compare with
     const highscore = bestRank !== null && bestRank < 1000 ? bestRank : null
     const { toast } = useToast()
+    const [message, setMessage] = useState("")
     const copyToClipboard = (options? : undefined | 'withCanva') => {
         let clipboardContent: string = ''
         if(lost){
@@ -73,6 +81,19 @@ export function EndScreen({
                     </p>
                 </div>
                 <p className="text-xl">{headline}</p>
+                {canPostMessage && onMessage && (messagePosted ? (
+                    <p className="text-sm text-muted-foreground">Your message is on the leaderboard of your community.</p>
+                ) : (
+                    <form className="flex flex-col gap-2" onSubmit={e => { e.preventDefault(); onMessage(message) }}>
+                        <Label htmlFor="record-message">New record: leave a message for your community</Label>
+                        <div className="flex gap-2">
+                            <Input id="record-message" value={message} maxLength={MAX_MESSAGE} autoComplete="off" placeholder="Optional, 140 characters" onChange={e => setMessage(e.target.value)} />
+                            <Button type="submit" disabled={!message.trim()} aria-label={`Post, ${message.length} of ${MAX_MESSAGE} characters`}>
+                                Post <span className="text-xs font-normal opacity-70 tabular-nums" aria-hidden>{message.length}/{MAX_MESSAGE}</span>
+                            </Button>
+                        </div>
+                    </form>
+                ))}
                 {!solver && <div className="flex gap-2">
                     <Button className="text-base grow" onClick={() => copyToClipboard()}>
                         <Share2 /> Share {best === score ? "result" : "best"}

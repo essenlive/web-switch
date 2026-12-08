@@ -13,6 +13,7 @@ import { useToast } from "@/hooks/useToast";
 import { useControls } from '@/hooks/useControls';
 import { readBest, saveHighscore } from "@/lib/profile";
 import { getRandomString } from "@/lib/utils";
+import { CommunityMessage } from '@/components/communityMessage';
 import { InputList } from '@/components/inputList';
 import { loadSettings } from '@/lib/communityStorage';
 import { rankOf } from '@/lib/highscores';
@@ -71,9 +72,10 @@ export default function Page() {
 
   // `prior` is the best before this game, for the end screen; `saved` keeps the effect to one run per game
   const [prior, setPrior] = useState<number | null>(null)
+  const [record, setRecord] = useState<{ canPost: boolean; posted: boolean }>({ canPost: false, posted: false }) // a note can be left with a new record
   const saved = useRef(false)
   useEffect(() => {
-    if (!ended) { saved.current = false; return }
+    if (!ended) { saved.current = false; setRecord({ canPost: false, posted: false }); return }
     if (saved.current) return
     saved.current = true
     const best = readBest(url)
@@ -86,8 +88,13 @@ export default function Page() {
       // Only a new record is published (the event is replaceable: a worse score would overwrite the best)
       const { nickname } = loadSettings()
       if (nickname) import('@/lib/nostr').then(n => n.publishScore(url, { nickname, inputs, ...(timer ? { times, end } : {}) }))
+      setRecord({ canPost: !!nickname, posted: false })
     }
   }, [ended, rank, url, lost, timer, snapshot.context])
+
+  // The note goes out with the record, which is published again (same grid, same moves, plus the note)
+  const postMessage = (message: string) =>
+    import('@/lib/nostr').then(n => { if (n.postMessage(url, message)) setRecord({ canPost: true, posted: true }) })
 
   // Growth does not wait for a move: tell the machine what time it is
   useEffect(() => {
@@ -135,6 +142,7 @@ export default function Page() {
         {!ended && (
           <div className="grow flex flex-col p-4 bg-background rounded-lg">
             <h2 className="text-sm font-bold text-muted-foreground">{title}</h2>
+            <CommunityMessage url={url} />
             <Grid
               className={""}
               canva={snapshot.context.canva}
@@ -161,6 +169,9 @@ export default function Page() {
           initialCanva={snapshot.context.initialCanva}
           moves={snapshot.context.inputList}
           times={timer ? snapshot.context.times : undefined}
+          canPostMessage={record.canPost}
+          messagePosted={record.posted}
+          onMessage={postMessage}
         />
         {!ended && <Score
           className={""}

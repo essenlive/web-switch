@@ -43,8 +43,8 @@ export function useCommunity() {
   const saveNickname = (nickname: string): string | null => {
     if (!NICKNAME_RE.test(nickname)) return 'Nickname must be 3 to 20 characters: letters, numbers, _ or -';
     update({ ...settings, nickname });
-    loadHighscores().forEach(({ url, inputs, times, end }) => {
-      if (inputs?.length) publishScore(url, { nickname, inputs, ...(times ? { times, end } : {}) });
+    loadHighscores().forEach(({ url, inputs, times, end, message }) => {
+      if (inputs?.length) publishScore(url, { nickname, inputs, ...(times ? { times, end } : {}), ...(message ? { message } : {}) });
     });
     return null;
   };
