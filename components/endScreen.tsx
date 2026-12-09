@@ -87,7 +87,7 @@ export function EndScreen({
                     <form className="flex flex-col gap-2" onSubmit={e => { e.preventDefault(); onMessage(message) }}>
                         <Label htmlFor="record-message">New record: leave a message for your community</Label>
                         <div className="flex gap-2">
-                            <Input id="record-message" value={message} maxLength={MAX_MESSAGE} autoComplete="off" placeholder="Optional, 140 characters" onChange={e => setMessage(e.target.value)} />
+                            <Input id="record-message" value={message} maxLength={MAX_MESSAGE} autoComplete="off" placeholder={`Optional, ${MAX_MESSAGE} characters`} onChange={e => setMessage(e.target.value)} />
                             <Button type="submit" disabled={!message.trim()} aria-label={`Post, ${message.length} of ${MAX_MESSAGE} characters`}>
                                 Post <span className="text-xs font-normal opacity-70 tabular-nums" aria-hidden>{message.length}/{MAX_MESSAGE}</span>
                             </Button>
