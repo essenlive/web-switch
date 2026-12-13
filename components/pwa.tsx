@@ -3,9 +3,10 @@
 import { useEffect } from 'react';
 import { ToastAction } from '@/components/ui/toast';
 import { useToast } from '@/hooks/useToast';
+import { InstallPrompt } from '@/components/installPrompt';
 import { publishPendingScores, syncMyScores } from '@/lib/nostr';
 
-// Registers the offline worker (production only: a cached dev server is a trap) and sends scores played offline once the network is back
+// Registers the offline worker, offers the install (production only: a cached dev server is a trap) and sends scores played offline once the network is back
 export function Pwa() {
   const { toast } = useToast();
 
@@ -37,5 +38,5 @@ export function Pwa() {
     return () => removeEventListener('online', push);
   }, [toast]);
 
-  return null;
+  return <InstallPrompt />;
 }

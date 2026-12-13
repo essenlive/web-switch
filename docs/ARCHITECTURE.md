@@ -264,5 +264,6 @@ The game needs no server: only the Nostr relays (websockets) need the network, a
 - A new worker waits: the page offers a "Reload" toast and only then sends `skip-waiting`, so an update never replaces the code of a game in progress.
 - `/daily` is a client redirect (a route handler would need the server).
 - A score played offline is saved locally only. `publishPendingScores` ([lib/nostr.ts](../lib/nostr.ts)) runs at startup and on the `online` event: it publishes the grids with no live score on the relays or a worse one, never a removed score, because the event is replaceable and a stale local score must not overwrite a better one published from another device.
+- [components/installPrompt.tsx](../components/installPrompt.tsx) offers the home screen install on mobile, on `/` only, 5 s after arrival, once (a dismissal is kept in localStorage). Chrome and Samsung Internet get a one-tap "Add" through `beforeinstallprompt`; iOS browsers get a hint pointing at Share, then Add to Home Screen. Other browsers get nothing, a wrong hint being worse than none.
 - Known limits: the cached html of `/g` is rendered without the query, so offline the page hydrates with a recoverable mismatch (React error 418 in the console). Removing a score offline does not reach the relays, and the next sync brings it back.
 
