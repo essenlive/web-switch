@@ -254,3 +254,15 @@ Moves of the best solution after 10 s (one core, node):
 - `nearness` is recomputed from scratch for every candidate and is the main cost; a push changes one line (unless a line is removed), so it could be incremental. Several workers with different widths could share the best length.
 - `prune` is quadratic-ish and only looks at runs up to 8 moves.
 - A bot score is indistinguishable from a human one for `scoreFromEvent` (only the nickname differs). `MAX_MOVES = 500` caps what is accepted, so a longer solution would be rejected.
+
+## 10. Offline and install (PWA)
+
+The game needs no server: only the Nostr relays (websockets) need the network, and every call to them already fails quietly.
+
+- [public/sw.js](../public/sw.js) is a hand-written worker, registered in production only by [components/pwa.tsx](../components/pwa.tsx) as `/sw.js?v=<last commit date>`. The version names the cache, so a new build installs a new worker and drops the old cache.
+- On install it fetches the main pages and reads the scripts, styles and fonts they name (Next has no precache manifest), then follows the chunks those scripts load later. `/_next/static/*` is cache first (hashed names), pages are network first with the cached html as fallback. `/g?s=a` and `/g?s=b` share one cached shell: the grid is read from the url on the client.
+- A new worker waits: the page offers a "Reload" toast and only then sends `skip-waiting`, so an update never replaces the code of a game in progress.
+- `/daily` is a client redirect (a route handler would need the server).
+- A score played offline is saved locally only. `publishPendingScores` ([lib/nostr.ts](../lib/nostr.ts)) runs at startup and on the `online` event: it publishes the grids with no live score on the relays or a worse one, never a removed score, because the event is replaceable and a stale local score must not overwrite a better one published from another device.
+- Known limits: the cached html of `/g` is rendered without the query, so offline the page hydrates with a recoverable mismatch (React error 418 in the console). Removing a score offline does not reach the relays, and the next sync brings it back.
+

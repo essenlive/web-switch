@@ -9,6 +9,13 @@ const updatedAt = (() => {
 
 const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_UPDATED_AT: updatedAt },
+  async headers() {
+    // The worker file itself is never served from an HTTP cache: a new build must be noticed
+    return [{ source: '/sw.js', headers: [
+      { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
+      { key: 'Service-Worker-Allowed', value: '/' },
+    ] }]
+  },
   async redirects() {
     return [
       {

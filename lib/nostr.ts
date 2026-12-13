@@ -132,6 +132,35 @@ export async function syncMyScores(): Promise<boolean> {
   } catch { return false; }
 }
 
+// After a stay offline: pulls what other devices published, then publishes what only this device has (a score played without network
+// never reached the relays). Only a grid with no live score on the relays, or a worse one, is sent: the event is replaceable, so
+// a stale local score must never overwrite a better one published elsewhere. A removed score is left alone.
+export async function publishPendingScores(): Promise<boolean> {
+  const pk = getMyPubkey();
+  const { nickname } = loadSettings();
+  if (!pk || !nickname || (typeof navigator !== 'undefined' && !navigator.onLine)) return false;
+  let events: Event[];
+  try { events = await getPool().querySync(RELAYS, { kinds: [SCORE_KIND], authors: [pk], '#t': [APP], limit: 500 }, { maxWait: 3000 }); }
+  catch { return false; }
+  const live = new Map<string, Event>();
+  for (const e of events) {
+    const d = e.tags.find(t => t[0] === 'd' && t[1]?.startsWith(`${APP}:`))?.[1];
+    if (d && (!live.has(d) || live.get(d)!.created_at < e.created_at)) live.set(d, e);
+  }
+  let sent = false;
+  for (const h of loadHighscores()) {
+    if (!h.inputs?.length) continue;
+    const remote = live.get(dTag(h.url));
+    if (remote) {
+      const s = scoreFromEvent(remote, h.url);
+      if (!s || s.rank <= h.rank) continue; // removed or invalid there, or already as good
+    }
+    publishScore(h.url, { nickname, inputs: h.inputs, ...(h.times ? { times: h.times, end: h.end } : {}), ...(h.message ? { message: h.message } : {}) });
+    sent = true;
+  }
+  return sent;
+}
+
 // Nickname of the newest score this identity published (the key alone does not carry it), null if none
 export async function fetchMyNickname(): Promise<string | null> {
   const pk = getMyPubkey();
