@@ -26,7 +26,7 @@ export function Leaderboard({ url, all, isLoading, href, header }: { url: string
       {!nickname && (
         <p><Link href="/community" className="relative z-10 underline font-bold">Pick a nickname</Link> to publish your scores.</p>
       )}
-      {isLoading ? <p>Loading…</p> : scores.length === 0 ? <p>No scores for this grid yet.</p> : (
+      {isLoading ? <p>Loading…</p> : scores.length === 0 ? <p>{typeof navigator !== 'undefined' && !navigator.onLine ? 'You are offline: community scores will load when you are back online.' : 'No scores for this grid yet.'}</p> : (
         <ol className="flex flex-col gap-1">
           {scores.filter(s => !(removedUrl === url && s.pubkey === myPubkey)).slice(0, 20).map((s, i) => {
             const mine = s.pubkey === myPubkey;

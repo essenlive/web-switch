@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Nunito } from 'next/font/google'
 import { Header } from "@/components/header";
@@ -7,6 +7,7 @@ import { Suspense } from 'react'
 import Script from 'next/script'
 import { MotionProvider } from "@/components/motion-provider"
 import { ThemeProvider } from "@/components/theme-provider"
+import { ServiceWorker } from "@/components/service-worker"
 import { THEME_IDS } from "@/lib/themes"
 
 
@@ -18,7 +19,10 @@ const nunito = Nunito({
 export const metadata: Metadata = {
   title: "switch",
   description: "Switch lines mini game",
+  appleWebApp: { capable: true, title: "Switch", statusBarStyle: "default" },
 };
+
+export const viewport: Viewport = { themeColor: "#ffffff" };
 
 export default function RootLayout({
   children,
@@ -58,6 +62,7 @@ export default function RootLayout({
 
             </main>
           <Toaster />
+          <ServiceWorker />
         </ThemeProvider>
       </body>
     </html>

@@ -36,7 +36,7 @@ export function Standings({ today, world, header }: { today: string; world: bool
         ))}
       </div>
       <p className="text-sm text-muted-foreground">Last {WINDOW} days. Score = average rank over the grids solved, pulled towards the middle for players with few results.</p>
-      {isLoading ? <p>Loading…</p> : rows.length === 0 ? <p>No scores in the last {WINDOW} days.</p> : (
+      {isLoading ? <p>Loading…</p> : rows.length === 0 ? <p>{typeof navigator !== 'undefined' && !navigator.onLine ? 'You are offline: community scores will load when you are back online.' : `No scores in the last ${WINDOW} days.`}</p> : (
         <ol className="flex flex-col gap-1">
           <li aria-hidden className="grid grid-cols-[1fr_3rem_4rem_3rem] gap-2 text-sm text-muted-foreground">
             <span>Player</span><span className="text-right">Score</span><span className="text-right">Solved</span><span className="text-right">🥇</span>
