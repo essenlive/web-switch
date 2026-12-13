@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label';
 import { getDailyString } from '@/lib/utils';
 import { parseGrid } from '@/lib/highscores';
 import Link from 'next/link';
+import { OfflineNote } from '@/components/offlineNote';
 import { GridActions, playPath } from '@/components/gridActions';
 
 const CS = '6x8';
@@ -51,6 +52,7 @@ export default function LeaderboardPage() {
   return (
     <div className="flex flex-col gap-2">
       <h1 className="sr-only">Leaderboard</h1>
+      <OfflineNote what="The leaderboard" />
       <div role="group" aria-label="Leaderboard section" className="flex gap-2">
         {(['standings', 'puzzles'] as const).map(t => (
           <Button key={t} className="h-11 grow capitalize" variant={tab === t ? 'default' : 'outline'} aria-pressed={tab === t} onClick={() => setTab(t)}>{t}</Button>

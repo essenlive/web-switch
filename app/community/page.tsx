@@ -1,5 +1,6 @@
 'use client'
 
+import { OfflineNote } from '@/components/offlineNote';
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import Link from 'next/link';
@@ -70,6 +71,7 @@ export default function Community() {
   return (
     <div className="flex flex-col gap-2">
       <h1 className="sr-only">Profile and community</h1>
+      <OfflineNote />
 
       {pendingImport && (
         <section className={tray} role="alertdialog" aria-labelledby="replace-title">

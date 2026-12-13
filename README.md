@@ -62,3 +62,4 @@ A hidden page searches for a short solution of a grid, in the browser (genetic s
  - [ ] Add mode timer
  
  - [x] Solver (hidden `/solver` page)
+ - [x] PWA: installable, playable offline (only the community needs the network)
