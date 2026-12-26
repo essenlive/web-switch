@@ -15,6 +15,7 @@ import { readBest, saveHighscore } from "@/lib/profile";
 import { getRandomString } from "@/lib/utils";
 import { CommunityMessage } from '@/components/communityMessage';
 import { InputList } from '@/components/inputList';
+import { GestureGuard } from '@/components/gestureGuard';
 import { loadSettings } from '@/lib/communityStorage';
 import { rankOf } from '@/lib/highscores';
 import type { Direction } from '@/lib/switchMachine';
@@ -136,6 +137,7 @@ export default function Page() {
 
   return (
     <MotionConfig reducedMotion="user">
+    <GestureGuard />
     <main className="grow flex flex-col items-stretch justify-stretch h-full w-full space-y-2">
       {/* swipes work from the board and the score row, not the scrolling move strip */}
       <div className="grow flex flex-col space-y-2" {...gestureHandlers}>
