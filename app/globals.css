@@ -246,6 +246,12 @@ body {
   background-color: var(--page);
 }
 
+/* no pull-to-refresh, no rubber band, no swipe back/forward to leave the game by accident */
+html,
+body {
+  overscroll-behavior: none;
+}
+
 @layer base {
   * {
     @apply border-border;
