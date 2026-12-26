@@ -246,9 +246,9 @@ body {
   background-color: var(--page);
 }
 
-/* no pull-to-refresh, no rubber band, no swipe back/forward to leave the game by accident */
-html,
-body {
+/* game screen only (GestureGuard sets the class): no pull-to-refresh, no rubber band, no swipe back/forward mid game */
+html.game-gestures-locked,
+html.game-gestures-locked body {
   overscroll-behavior: none;
 }
 

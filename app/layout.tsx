@@ -9,7 +9,6 @@ import { MotionProvider } from "@/components/motion-provider"
 import { ThemeProvider } from "@/components/theme-provider"
 import { THEME_IDS } from "@/lib/themes"
 import { Pwa } from "@/components/pwa"
-import { GestureGuard } from "@/components/gestureGuard"
 
 
 const nunito = Nunito({
@@ -57,7 +56,7 @@ export default function RootLayout({
             themes={THEME_IDS}
             disableTransitionOnChange
           >
-            <main  className={`overscroll-none antialiased  text-foreground relative flex flex-col p-4 space-y-2 justify-start min-h-dvh max-w-xl mx-auto`}>
+            <main  className={`overscroll-contain antialiased  text-foreground relative flex flex-col p-4 space-y-2 justify-start min-h-dvh max-w-xl mx-auto`}>
 
             <MotionProvider>
             <Header />
@@ -70,7 +69,6 @@ export default function RootLayout({
             </main>
           <Toaster />
           <Pwa />
-          <GestureGuard />
         </ThemeProvider>
       </body>
     </html>
