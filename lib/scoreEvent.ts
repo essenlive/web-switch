@@ -12,6 +12,7 @@ export const dTag = (url: string) => `${APP}:${url}`;
 
 const DIRECTIONS: Direction[] = ['up', 'left', 'down', 'right'];
 const MAX_MOVES = 500;
+const MAX_TRIES = 10000;
 export const MAX_MESSAGE = 40;  // the note a player leaves with a record
 // Time challenge timestamps are self-reported (ms since the first move). Bounds only stop casual tampering.
 const MAX_TIME = 30 * 60 * 1000;
@@ -22,6 +23,7 @@ export interface ScorePayload {
   nickname: string;
   inputs: Direction[];
   message?: string; // optional note, shown to the author's community only
+  tries?: number;   // tries it took to reach this record. Self-reported: a replay cannot check it
   // Time challenge only: ms since the clock started (first move attempt), one per input, and the time the grid was lost
   times?: number[];
   end?: number;
@@ -38,6 +40,7 @@ export interface CommunityScore {
   timestamp: number;
   inputs: Direction[]; // the verified moves, so the score can be replayed
   times?: number[];
+  tries?: number;
 }
 
 // Replays the moves on the real machine: returns the result, or null if the game did not end exactly with the last move.
@@ -98,7 +101,7 @@ export function scoreFromEvent(event: Event, url: string): CommunityScore | null
     } else if (p.times !== undefined || p.end !== undefined) return null;
     const r = replay(url, p.inputs, p.times, p.end);
     if (r === null) return null;
-    return { pubkey: event.pubkey, nickname: p.nickname, url, score: r.moves, won: r.won, rank: r.rank, timestamp: event.created_at * 1000, inputs: p.inputs, times: p.times, ...(p.message && p.message.trim() && p.message.trim().length <= MAX_MESSAGE ? { message: p.message.trim() } : {}) };
+    return { pubkey: event.pubkey, nickname: p.nickname, url, score: r.moves, won: r.won, rank: r.rank, timestamp: event.created_at * 1000, inputs: p.inputs, times: p.times, ...(Number.isInteger(p.tries) && p.tries! >= 1 && p.tries! <= MAX_TRIES ? { tries: p.tries } : {}), ...(p.message && p.message.trim() && p.message.trim().length <= MAX_MESSAGE ? { message: p.message.trim() } : {}) };
   } catch {
     return null;
   }
