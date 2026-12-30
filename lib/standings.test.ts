@@ -15,10 +15,18 @@ it('a long consistent record beats one lucky win', () => {
   expect(r.find(e => e.pubkey === 'steady')!.golds).toBe(9);
 });
 
-it('counts ties and unsolved grids', () => {
+it('counts ties, a lost grid is a last place', () => {
   const r = standings([sc('a', '?s=1', 5), sc('b', '?s=1', 5), sc('c', '?s=1', 3000, false)], ['?s=1']);
-  expect(r.map(e => e.pubkey)).toEqual(['a', 'b']); // c solved nothing
+  expect(r.map(e => e.pubkey)).toEqual(['a', 'b', 'c']);
   expect(r[0].golds).toBe(1);
+  const c = r[2];
+  expect([c.solved, c.meanRank, c.meanMoves, c.grids[0].p]).toEqual([0, null, null, 1]);
+  expect(c.score).toBe(42); // 100 * (1 - (1 + 2.5) / 6)
+});
+
+it('gives no first place without another solver, and leaves out a grid nobody solved', () => {
+  const r = standings([sc('a', '?s=1', 5), sc('b', '?s=1', 3000, false), sc('a', '?s=2', 3000, false)], ['?s=1', '?s=2']);
+  expect(r.map(e => [e.pubkey, e.golds, e.grids.length])).toEqual([['a', 0, 1], ['b', 0, 1]]);
 });
 
 it('keeps the per grid detail the score is computed from', () => {

@@ -45,7 +45,7 @@ function Detail({ row }: { row: Standing }) {
           {row.grids.map(g => (
             <tr key={g.url}>
               <td className="text-left">{dayOf(g.url)}</td>
-              <td>{g.rank} / {g.players}</td>
+              <td>{g.rank === null ? 'lost' : `${g.rank} / ${g.players}`}</td>
               <td>{g.moves}</td>
               <td>{g.tries ?? '?'}</td>
               <td>{g.p.toFixed(2)}</td>
@@ -53,7 +53,7 @@ function Detail({ row }: { row: Standing }) {
           ))}
         </tbody>
       </table>
-      <p>p = (rank - 0.5) / players, lower is better. Sum of p over {n} {n === 1 ? 'grid' : 'grids'}: {sum.toFixed(2)}.</p>
+      <p>p = (rank - 0.5) / players, lower is better. A lost grid counts 1. Sum of p over {n} {n === 1 ? 'grid' : 'grids'}: {sum.toFixed(2)}.</p>
       <p className="tabular-nums">Score = 100 × (1 - ({sum.toFixed(2)} + {M} × 0.5) / ({n} + {M})) = <strong>{row.score}</strong></p>
       <p className="text-muted-foreground">The {M} × 0.5 counts as {M} average results, so that one lucky win does not top the list.</p>
     </div>
@@ -79,7 +79,7 @@ export function Standings({ today, world, header }: { today: string; world: bool
           <Button key={m.id} className="h-11" variant={mode.id === m.id ? 'default' : 'outline'} aria-pressed={mode.id === m.id} onClick={() => setMode(m)}>{m.label}</Button>
         ))}
       </div>
-      <p className="text-sm text-muted-foreground">Last {WINDOW} days, solved grids only. Pick a column to sort, pick a player to see the calculation.</p>
+      <p className="text-sm text-muted-foreground">Last {WINDOW} days. A first place needs another solver. Pick a column to sort, pick a player to see the calculation.</p>
       {isLoading ? <p>Loading…</p> : rows.length === 0 ? <p>No scores in the last {WINDOW} days.</p> : (
         <>
           <div role="group" aria-label="Sort the standings" className="grid grid-cols-5 gap-1">
