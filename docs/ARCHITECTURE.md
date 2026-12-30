@@ -103,7 +103,7 @@ So **the machine is the scoring rule**: change it and every historical score is 
 
 **Tries.** The payload may carry `tries` (integer, 1 to 10000; anything else is ignored but the score is kept): how many tries it took to reach the record, frozen with it. A try starts at the first accepted move of a game (`startAttempt` in [lib/profile.ts](../lib/profile.ts)). The count is per device and self-reported, a replay cannot check it. It is unknown (`?`) for records made before the count. Every path that publishes a record again must send it.
 
-**Standings** ([lib/standings.ts](../lib/standings.ts)): over the daily grids of the last 30 days. A lost grid counts as a last place (p = 1), a grid nobody solved is left out, a first place needs a second solver. Score (shrunken average rank), first places, average rank, moves and tries; the player picks the sort, and a row opens the per grid calculation.
+**Standings** ([lib/standings.ts](../lib/standings.ts)): over the daily grids of the last 30 days. A lost grid counts as a last place (p = 1), a grid nobody solved is left out, a first place needs a second solver. Score (shrunken average rank), first places, average rank, moves and tries; the player picks the sort, and the "?" of a row opens the per grid calculation in a popup.
 
 `useCommunityScores` keeps the newest event per pubkey and sorts by `score` ascending. `Leaderboard` only displays `s.score` as "N coups".
 
