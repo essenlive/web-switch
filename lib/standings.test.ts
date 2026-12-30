@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { standings } from '@/lib/standings';
+import { sortStandings, standings, type SortKey } from '@/lib/standings';
 import type { CommunityScore } from '@/lib/scoreEvent';
 
 const sc = (pubkey: string, url: string, rank: number, won = true): CommunityScore =>
@@ -19,4 +19,26 @@ it('counts ties and unsolved grids', () => {
   const r = standings([sc('a', '?s=1', 5), sc('b', '?s=1', 5), sc('c', '?s=1', 3000, false)], ['?s=1']);
   expect(r.map(e => e.pubkey)).toEqual(['a', 'b']); // c solved nothing
   expect(r[0].golds).toBe(1);
+});
+
+it('keeps the per grid detail the score is computed from', () => {
+  const urls = ['?s=1', '?s=2', '?s=3'];
+  const scores = urls.flatMap(u => [sc('a', u, 5), sc('b', u, 6), sc('c', u, 7)]);
+  scores[0].tries = 3;
+  const [a] = standings(scores, urls);
+  expect(a.grids.map(g => [g.rank, g.players])).toEqual([[1, 3], [1, 3], [1, 3]]);
+  expect(a.score).toBe(63); // 100 * (1 - (0.5 + 5 * 0.5) / 8)
+  expect([a.meanRank, a.meanMoves, a.meanTries]).toEqual([1, 5, 3]);
+});
+
+it('sorts by any stat, averages from too few grids last', () => {
+  const urls = Array.from({ length: 5 }, (_, i) => `?s=${i}`);
+  const scores = urls.flatMap(u => [sc('slow', u, 9), sc('fast', u, 8)]);
+  scores.forEach(s => { s.tries = s.pubkey === 'slow' ? 1 : 4; });
+  scores.push(sc('once', urls[0], 2));
+  const rows = standings(scores, urls);
+  const order = (key: SortKey) => sortStandings(rows, key).map(r => r.pubkey);
+  expect(order('meanMoves')).toEqual(['fast', 'slow', 'once']);
+  expect(order('meanTries')).toEqual(['slow', 'fast', 'once']);
+  expect(order('golds')).toEqual(['fast', 'once', 'slow']);
 });

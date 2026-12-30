@@ -51,7 +51,7 @@ export function postMessage(url: string, message: string): boolean {
   const h = loadHighscores().find(x => x.url === url);
   if (!text || !nickname || !h?.inputs?.length) return false;
   setMessage(url, text);
-  publishScore(url, { nickname, inputs: h.inputs, ...(h.times ? { times: h.times, end: h.end } : {}), message: text });
+  publishScore(url, { nickname, inputs: h.inputs, ...(h.times ? { times: h.times, end: h.end } : {}), ...(h.tries ? { tries: h.tries } : {}), message: text });
   return true;
 }
 
@@ -125,7 +125,7 @@ export async function syncMyScores(): Promise<boolean> {
       const best = readBest(url);
       if (!s || (best !== null && best <= s.rank)) continue;
       const end = JSON.parse(e.content).end;
-      saveHighscore(url, s.rank, s.times ? { inputs: s.inputs, times: s.times, end } : s.inputs, s.message);
+      saveHighscore(url, s.rank, s.times ? { inputs: s.inputs, times: s.times, end } : s.inputs, s.message, undefined, s.tries);
       changed = true;
     }
     return changed;
@@ -155,7 +155,7 @@ export async function publishPendingScores(): Promise<boolean> {
       const s = scoreFromEvent(remote, h.url);
       if (!s || s.rank <= h.rank) continue; // removed or invalid there, or already as good
     }
-    publishScore(h.url, { nickname, inputs: h.inputs, ...(h.times ? { times: h.times, end: h.end } : {}), ...(h.message ? { message: h.message } : {}) });
+    publishScore(h.url, { nickname, inputs: h.inputs, ...(h.times ? { times: h.times, end: h.end } : {}), ...(h.tries ? { tries: h.tries } : {}), ...(h.message ? { message: h.message } : {}) });
     sent = true;
   }
   return sent;

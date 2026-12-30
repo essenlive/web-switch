@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STORAGE_KEYS, loadHighscores, removeHighscore, saveHighscore, wipeProfile } from '@/lib/profile';
+import { STORAGE_KEYS, loadHighscores, removeHighscore, saveHighscore, startAttempt, wipeProfile } from '@/lib/profile';
 
 const fakeStore = (init: Record<string, string>) => {
   const m = new Map(Object.entries(init));
@@ -43,5 +43,30 @@ describe('profile storage', () => {
     wipeProfile(s);
     expect(s.m.size).toBe(0);
     expect(loadHighscores(s)).toEqual([]);
+  });
+});
+
+describe('tries', () => {
+  const grid = '?s=new&cs=6x8';
+  it('counts tries and freezes them with the record', () => {
+    const s = seed();
+    expect(startAttempt(grid, s)).toBe(1);
+    expect(startAttempt(grid, s)).toBe(2);
+    saveHighscore(grid, 12, ['up'], undefined, s, 2);
+    expect(startAttempt(grid, s)).toBe(3);
+    expect(loadHighscores(s).find(h => h.url === grid)?.tries).toBe(2);
+  });
+  it('is not reset by removing the record', () => {
+    const s = seed();
+    startAttempt(grid, s);
+    saveHighscore(grid, 12, ['up'], undefined, s, 1);
+    removeHighscore(grid, s);
+    expect(startAttempt(grid, s)).toBe(2);
+  });
+  it('is unknown for a record made before the count, even once removed', () => {
+    const s = seed();
+    expect(startAttempt(daily, s)).toBeUndefined();
+    removeHighscore(daily, s);
+    expect(startAttempt(daily, s)).toBeUndefined();
   });
 });

@@ -46,6 +46,14 @@ describe('scoreFromEvent', () => {
     expect(scoreFromEvent(sign({ v: 1, nickname: 'x'.repeat(21), inputs }), GRID)).toBeNull();
     expect(scoreFromEvent(sign({ v: 2, nickname: 'bob', inputs }), GRID)).toBeNull();
   });
+  it('keeps a plausible number of tries, drops another one but keeps the score', () => {
+    expect(scoreFromEvent(sign({ v: 1, nickname: 'bob', inputs, tries: 4 }), GRID)?.tries).toBe(4);
+    for (const tries of [0, 1.5, '2', 10001]) {
+      const s = scoreFromEvent(sign({ v: 1, nickname: 'bob', inputs, tries }), GRID);
+      expect(s?.score).toBe(inputs.length);
+      expect(s?.tries).toBeUndefined();
+    }
+  });
   it('keeps a message of 40 characters or less, drops a longer one but keeps the score', () => {
     expect(scoreFromEvent(sign({ v: 1, nickname: 'bob', inputs, message: ' gg ' }), GRID)?.message).toBe('gg');
     expect(scoreFromEvent(sign({ v: 1, nickname: 'bob', inputs, message: 'x'.repeat(40) }), GRID)?.message).toHaveLength(40);

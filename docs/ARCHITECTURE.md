@@ -101,6 +101,10 @@ So **the machine is the scoring rule**: change it and every historical score is 
 
 **Record message.** The payload may carry `message` (string, at most `MAX_MESSAGE` = 40; a longer one is ignored but the score is kept, as 140 characters was the first limit). It belongs to the record: `saveHighscore` drops the previous message, and the end screen only offers the field on a new record when a nickname exists. The record is published first, then again with the message (`postMessage` in nostr.ts; `publishScore` bumps `created_at` so the second event wins within the same second). The message is stored per grid in `localHighscoresMessages` and re-sent by `saveNickname`. It is only shown for the player and the friends they follow (leaderboard rows, and `CommunityMessage` under the grid title: the message of the number one of the community).
 
+**Tries.** The payload may carry `tries` (integer, 1 to 10000; anything else is ignored but the score is kept): how many tries it took to reach the record, frozen with it. A try starts at the first accepted move of a game (`startAttempt` in [lib/profile.ts](../lib/profile.ts)). The count is per device and self-reported, a replay cannot check it. It is unknown (`?`) for records made before the count. Every path that publishes a record again must send it.
+
+**Standings** ([lib/standings.ts](../lib/standings.ts)): over the daily grids of the last 30 days, solved ones only. Score (shrunken average rank), first places, average rank, moves and tries; the player picks the sort, and a row opens the per grid calculation.
+
 `useCommunityScores` keeps the newest event per pubkey and sorts by `score` ascending. `Leaderboard` only displays `s.score` as "N coups".
 
 ## 7. Extension points and traps for a new mode

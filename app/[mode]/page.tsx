@@ -11,7 +11,7 @@ import { useSearchParams, useParams, useRouter } from 'next/navigation'
 import { matrixFromParams, growMs } from "@/lib/matrixHelpers"
 import { useToast } from "@/hooks/useToast";
 import { useControls } from '@/hooks/useControls';
-import { readBest, saveHighscore } from "@/lib/profile";
+import { readBest, saveHighscore, startAttempt } from "@/lib/profile";
 import { getRandomString } from "@/lib/utils";
 import { CommunityMessage } from '@/components/communityMessage';
 import { InputList } from '@/components/inputList';
@@ -71,6 +71,17 @@ export default function Page() {
   const ended = snapshot.value === "Game_End" || lost
   const rank = rankOf(!lost, snapshot.context.score, snapshot.context.minArea)
 
+  // A try starts at the first accepted move, so reloading instead of restarting counts too.
+  // Declared before the record effect: a grid solved in one move must be counted first.
+  const tries = useRef<number | undefined>(undefined)
+  const counted = useRef(false)
+  useEffect(() => {
+    if (snapshot.context.score === 0) { counted.current = false; return }
+    if (counted.current) return
+    counted.current = true
+    tries.current = startAttempt(url)
+  }, [snapshot.context.score, url])
+
   // `prior` is the best before this game, for the end screen; `saved` keeps the effect to one run per game
   const [prior, setPrior] = useState<number | null>(null)
   const [record, setRecord] = useState<{ canPost: boolean; posted: boolean }>({ canPost: false, posted: false }) // a note can be left with a new record
@@ -84,11 +95,12 @@ export default function Page() {
     if (best === null || best > rank) {
       const { inputList: inputs, times, endAt } = snapshot.context
       const end = lost ? endAt : undefined
-      saveHighscore(url, rank, timer ? { inputs, times, end } : inputs)
+      const count = tries.current
+      saveHighscore(url, rank, timer ? { inputs, times, end } : inputs, undefined, undefined, count)
       setLocalHighscore(rank) // the score bar shows the new best
       // Only a new record is published (the event is replaceable: a worse score would overwrite the best)
       const { nickname } = loadSettings()
-      if (nickname) import('@/lib/nostr').then(n => n.publishScore(url, { nickname, inputs, ...(timer ? { times, end } : {}) }))
+      if (nickname) import('@/lib/nostr').then(n => n.publishScore(url, { nickname, inputs, ...(timer ? { times, end } : {}), ...(count ? { tries: count } : {}) }))
       setRecord({ canPost: !!nickname, posted: false })
     }
   }, [ended, rank, url, lost, timer, snapshot.context])

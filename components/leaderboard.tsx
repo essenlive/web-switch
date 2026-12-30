@@ -46,7 +46,10 @@ export function Leaderboard({ url, all, isLoading, href, header }: { url: string
                   ))}
                 </span>
                 <span className="flex items-center justify-end gap-1">
-                  {formatRank(s.rank)}
+                  <span className="text-right">
+                    {formatRank(s.rank)}
+                    <span className="block text-xs font-normal text-muted-foreground">{s.tries ? `${s.tries} ${s.tries === 1 ? 'try' : 'tries'}` : '? tries'}</span>
+                  </span>
                   <Link href={replayLink({ query: url, moves: s.inputs, times: s.times })} aria-label={`Watch ${s.nickname}'s replay`} title="Watch the replay" className={iconBtn + ' hover:text-foreground'}>
                     <Clapperboard size={16} />
                   </Link>
