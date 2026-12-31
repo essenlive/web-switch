@@ -1,5 +1,6 @@
 import { cn } from '@/lib/utils'
 import { isWon, MOVE_LETTERS, nearness, step, cloneState, type SimState } from '@/lib/solver/simulate'
+import { GA_WEIGHTS } from '@/lib/solver/ga'
 import { cost } from './data'
 
 export interface GeneRow { i: number; letter: string; result: 'played' | 'best' | 'ignored' | 'win' | 'after'; tiles?: number; near?: number; cost?: number; moves?: number }
@@ -18,14 +19,14 @@ export interface Played {
 // Plays genes (moves) from a position, the way the genetic search evaluates a genome
 export function playGenes(state0: SimState, baseMoves: number, letters: string): Played {
   const s = cloneState(state0), states = [cloneState(s)], movesAt = [baseMoves], rows: GeneRow[] = []
-  let moves = 0, best = cost(s, baseMoves), used = 0, won = false, accepted = ''
+  let moves = 0, best = cost(s, baseMoves, GA_WEIGHTS), used = 0, won = false, accepted = ''
   for (let i = 0; i < letters.length; i++) {
     const letter = letters[i]
     if (won) { rows.push({ i, letter, result: 'after' }); states.push(cloneState(s)); movesAt.push(baseMoves + moves); continue }
     if (!step(s, MOVE_LETTERS.indexOf(letter))) { rows.push({ i, letter, result: 'ignored' }); states.push(cloneState(s)); movesAt.push(baseMoves + moves); continue }
     moves++; accepted += letter; states.push(cloneState(s)); movesAt.push(baseMoves + moves)
     if (isWon(s)) { won = true; used = i + 1; rows.push({ i, letter, result: 'win', moves: baseMoves + moves }); continue }
-    const c = cost(s, baseMoves + moves), better = c < best
+    const c = cost(s, baseMoves + moves, GA_WEIGHTS), better = c < best
     if (better) { best = c; used = i + 1 }
     rows.push({ i, letter, result: better ? 'best' : 'played', tiles: s.rows * s.cols, near: nearness(s), cost: c })
   }

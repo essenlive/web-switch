@@ -167,7 +167,8 @@ A longer walkthrough of each method, with worked examples and diagrams, is in [S
 | [lib/solver/bench.test.ts](../lib/solver/bench.test.ts) | The benchmark (skipped unless asked, see below). |
 | [lib/solver/worker.ts](../lib/solver/worker.ts) | Web Worker: runs `step()` in 100 ms slices, posts the stats, keeps improving after a win until it receives `stop`. |
 | [lib/solver/engines.ts](../lib/solver/engines.ts) | The engines as data: `ENGINE_PRESETS`, the option fields of each kind (`FIELDS`: label, hint, default), and `createEngine(kind, canva, options)`, which the worker and the benchmark both use. |
-| [lib/solver/benchGrids.ts](../lib/solver/benchGrids.ts) | The 13 fixed benchmark grids (`4x4:a` … `10x10:b`, seed `bench-<name>`). |
+| [lib/solver/benchGrids.ts](../lib/solver/benchGrids.ts) | The 15 fixed benchmark grids (`4x4:a` … `10x10:b`, rows × columns, seed `bench-<name>`). |
+| [lib/solver/presets.ts](../lib/solver/presets.ts) | The engine list and the ticked engines, kept in `localStorage` (`switch-solver`). An untouched preset is stored as its id, so it follows later changes of the defaults. |
 | [app/solver/page.tsx](../app/solver/page.tsx) | Chooses between the two modes. The tool: the grid (with a "Change grid" accordion: benchmark grids, or a seed and a size), the strip (play, **Start solver**, records), the end screen once solved, the run, then two accordions: Options (engine, time limit) and Benchmark. |
 | [lib/solver/trace.ts](../lib/solver/trace.ts) | The exact search, a beam round and a list of moves with every step kept (`exactTrace`, `beamTrace`, `framesOf`, `decompose`), for the explanation page. `trace.test.ts` checks them against `solveExact` and `createBeam`. `createGA` also takes an `onGeneration` hook (a snapshot of each generation, no change to the run). |
 | [app/solver/learn/](../app/solver/learn) | The explanation page (see below). |
@@ -202,7 +203,7 @@ The cursor walks on a ring of `2 × (rows + cols) + 4` cells around the grid, an
 
 ### Beam search (beam.ts)
 
-Layer by layer, every kept position is pushed in every slot; candidates are ranked with the same cost as the genetic search (`8 × tiles left + nearness + moves played`), deduplicated by `stateKey` (keeping the fewest moves), and the `width` cheapest make the next layer. A push that wins is pruned (`prune`) and kept if it is the shortest so far; a position that cannot beat the best solution is dropped. When a round has no layer left, the width doubles (25, 50, … 25 600) and the round starts again, then `done`. No randomness: same grid, same result. One `step()` is one layer, reported as `pass` = round and `stage` = layer.
+Layer by layer, every kept position is pushed in every slot; candidates are ranked with the same formula as the genetic search but their own weights, `BEAM_WEIGHTS` (`2 × tiles left + nearness + 2 × moves played`), deduplicated by `stateKey` (keeping the fewest moves), and the `width` cheapest make the next layer. A push that wins is pruned (`prune`) and kept if it is the shortest so far; a position that cannot beat the best solution is dropped. When a round has no layer left, the width doubles (25, 50, … 25 600) and the round starts again, then `done`. No randomness: same grid, same result. One `step()` is one layer, reported as `pass` = round and `stage` = layer.
 
 ### How the genetic search works
 
@@ -226,7 +227,7 @@ A **genome** is a fixed-length string of moves (0..3 = `u r d l`, the letters of
 
 **Pruning.** Every winning solution goes through `prune(canva, moves)` before it is kept: it repeatedly removes any run of 1 to 8 moves whose removal still wins with fewer moves (an `ud` in a side column, an `lr` along an edge…), until nothing can be cut. The GA is blind to these detours because the tail of a genome is free; pruning cleans them. `prune` replays moves on the simulator, so `GAStats.solution` is always a clean list of accepted moves.
 
-Engine defaults: population 1000, length 50, beam 100, generations 15, maxStages 30, tileWeight 8, moveWeight 1, seed 1. The page starts from its first preset (population 1500, 60 moves, 1 stage) and offers others (staged 60 moves, staged fast for small grids 400 / 50, staged for large grids 1000 / 100, single stage 80 moves); editing a field switches the menu to "Custom". Fields are locked while running.
+Engine defaults: population 1000, length 50, beam 100, generations 15, maxStages 30, tileWeight 8, moveWeight 1 (the beam: 2 and 2), seed 1. The page starts from its first preset (population 1500, 60 moves, 1 stage) and offers others (staged 60 moves, staged fast for small grids 400 / 50, staged for large grids 1000 / 100, single stage 80 moves); editing a field switches the menu to "Custom". Fields are locked while running.
 
 ### Publishing as the-bot
 
@@ -249,14 +250,15 @@ Moves of the best solution after 10 s (one core, node):
 |---|---|---|---|---|---|
 | 4×4 a / b | 10 / 13 | 10 / 13 | 10 / 13 | 10 / 13 | 10 / 13 |
 | 5×5 a / b | 18 / 18 | 18 / 19 | 18 / 18 | 18 / 18 | 18 / 18 |
-| 6×6 a / b / c | ? | 42 / 27 / 40 | 38 / 29 / 34 | 37 / 31 / 37 | **32 / 27 / 37** |
-| 8×8 a / b / c / d | ? | none | 96 / 95 / **59** / 81 | 105 / 90 / 77 / 68 | **78 / 78** / 66 / **61** |
-| 10×10 a / b | ? | none | none | none | **217 / 147** |
+| 6×6 a / b / c | ? | 42 / 27 / 40 | 38 / 29 / 34 | 37 / 31 / 37 | **33 / 27 / 33** |
+| 8×6 a / b (the game's 6×8) | ? | 51 / none | 54 / 52 | 44 / 48 | **33 / 47** |
+| 8×8 a / b / c / d | ? | none | 96 / 95 / **59** / 81 | 105 / 90 / 77 / 68 | **66 / 68 / 59 / 57** |
+| 10×10 a / b | ? | none | none | none | **166 / 152** |
 
 - `ga-single`: population 1500, 60 moves, one stage (the page's first preset). `ga-staged`: 1000 / 50 moves / 30 stages. `ga-push`: 1000 / 8 pushes / 30 stages / `pushes`. `beam`: defaults.
 - Small grids are not a problem: every engine is within one move of the optimum.
-- From 6×6 up the beam is the best on average, finds a first solution in under 0.3 s even on 10×10, and is the only one that wins at all on 10×10 in 10 s. The genetic searches win some 8×8 grids by a few moves (8×8 c).
-- 10×10 solutions of 150 to 220 moves are certainly far from the optimum: the heuristic, not the time, is the limit there.
+- From 6×6 up the beam is the best on average, finds a first solution in under a second even on 10×10, and is the only one that wins at all on 10×10 in 10 s. The genetic searches at best tie it (8×8 c, 6×6 b).
+- 10×10 solutions of 150 to 170 moves are certainly far from the optimum: the heuristic, not the time, is the limit there.
 - The staged genetic search on its own, before the beam existed, averaged 99.5 moves on four other 8×8 grids (`bench0..3`); a move weight of 1 in the ranking was the one parameter that mattered (0 gave 126, 2 and above stalled some grids).
 
 ### Known limits and ideas

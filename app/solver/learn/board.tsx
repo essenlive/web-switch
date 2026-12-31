@@ -6,6 +6,7 @@ import { ringIndex, ringSlot, slotDirection, walkDistance } from '@/lib/solver/r
 import { isWon, nearness, nearnessDetail } from '@/lib/solver/simulate'
 import { Button } from '@/components/ui/button'
 import { Tile } from './tile'
+import { GA_WEIGHTS } from '@/lib/solver/ga'
 import { cost } from './data'
 import { useBoard, useStage } from './stage'
 import styles from './learn.module.css'
@@ -76,7 +77,7 @@ export function BoardView() {
           </div>
           <div className="flex min-w-0 grow flex-col gap-2.5">
             <dl className="grid grid-cols-2 gap-1.5 lg:grid-cols-4">
-              {[['moves', b.moves], ['tiles', s.rows * s.cols], ['near', near ?? '·'], ['cost', won ? 'won' : cost(s, b.moves)]].map(([label, value]) => (
+              {[['moves', b.moves], ['tiles', s.rows * s.cols], ['near', near ?? '·'], ['cost', won ? 'won' : cost(s, b.moves, /^(Genetic|Push)/.test(b.chip) ? GA_WEIGHTS : undefined)]].map(([label, value]) => (
                 <div key={label} className="flex min-w-0 flex-col rounded-md bg-muted px-2 py-1">
                   <dt className="text-[0.7rem] font-bold text-muted-foreground">{label}</dt>
                   <dd className="text-base font-extrabold tabular-nums">{value}</dd>

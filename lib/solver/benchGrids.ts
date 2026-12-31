@@ -4,6 +4,7 @@ import { generateRandomMatrix } from '../matrixHelpers';
 export const BENCH_GRIDS = [
     '4x4:a', '4x4:b', '5x5:a', '5x5:b',
     '6x6:a', '6x6:b', '6x6:c',
+    '8x6:a', '8x6:b',   // the classic grid of the game, 6x8 (columns x rows)
     '8x8:a', '8x8:b', '8x8:c', '8x8:d',
     '10x10:a', '10x10:b',
 ];
