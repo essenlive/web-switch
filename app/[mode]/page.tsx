@@ -73,16 +73,26 @@ export default function Page() {
 
   // A try starts at the first accepted move, so reloading instead of restarting counts too.
   // Declared before the record effect: a grid solved in one move must be counted first.
-  const tries = useRef<number | undefined>(undefined)
   const counted = useRef(false)
   const [attempts, setAttempts] = useState<number | undefined>(0) // shown under the grid
-  useEffect(() => { setAttempts(readAttempts(url)) }, [url])
+  // the count of this device first, then with the tries made on the other ones (again when coming back to the app)
+  useEffect(() => {
+    let stale = false
+    const refresh = () => {
+      setAttempts(readAttempts(url))
+      import('@/lib/nostr').then(n => n.pullTries(url)).then(found => { if (found && !stale) setAttempts(readAttempts(url)) })
+    }
+    const onVisible = () => { if (document.visibilityState === 'visible') refresh() }
+    refresh()
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { stale = true; document.removeEventListener('visibilitychange', onVisible) }
+  }, [url])
   useEffect(() => {
     if (snapshot.context.score === 0) { counted.current = false; return }
     if (counted.current) return
     counted.current = true
-    tries.current = startAttempt(url)
-    setAttempts(tries.current)
+    setAttempts(startAttempt(url))
+    import('@/lib/nostr').then(n => n.scheduleTries())
   }, [snapshot.context.score, url])
 
   // `prior` is the best before this game, for the end screen; `saved` keeps the effect to one run per game
@@ -98,12 +108,15 @@ export default function Page() {
     if (best === null || best > rank) {
       const { inputList: inputs, times, endAt } = snapshot.context
       const end = lost ? endAt : undefined
-      const count = tries.current
+      const count = readAttempts(url) // this try included
       saveHighscore(url, rank, timer ? { inputs, times, end } : inputs, undefined, undefined, count)
       setLocalHighscore(rank) // the score bar shows the new best
       // Only a new record is published (the event is replaceable: a worse score would overwrite the best)
       const { nickname } = loadSettings()
-      if (nickname) import('@/lib/nostr').then(n => n.publishScore(url, { nickname, inputs, ...(timer ? { times, end } : {}), ...(count ? { tries: count } : {}) }))
+      if (nickname) import('@/lib/nostr').then(n => {
+        n.publishPendingTries(url) // the counters first: another device must not see the record without them
+        n.publishScore(url, { nickname, inputs, ...(timer ? { times, end } : {}), ...(count ? { tries: count } : {}) })
+      })
       setRecord({ canPost: !!nickname, posted: false })
     }
   }, [ended, rank, url, lost, timer, snapshot.context])

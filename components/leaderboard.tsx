@@ -6,9 +6,16 @@ import { nip19 } from 'nostr-tools';
 import { ChevronRight, Clapperboard, Trash2, UserMinus, UserPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useCommunity } from '@/hooks/useCommunity';
-import { useCommunityScores } from '@/hooks/useCommunityScores';
+import { useCommunityScores, useCommunityTries } from '@/hooks/useCommunityScores';
 import { formatRank, type CommunityScore } from '@/lib/scoreEvent';
 import { replayLink } from '@/lib/replay';
+import { readAttempts } from '@/lib/profile';
+
+// "record at try 3 of 12": the tries it took, then all of them so far. A record without a count has none at all.
+function triesLabel(record: number | undefined, total: number | undefined) {
+  if (!record) return '? tries';
+  return total ? `record at try ${record} of ${Math.max(record, total)}` : `record at try ${record}`;
+}
 
 // relative z-10: stays clickable above the stretched link of a leaderboard that has an `href`
 const iconBtn = 'relative z-10 inline-flex shrink-0 cursor-pointer rounded-sm p-2 -m-1 text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
@@ -17,6 +24,7 @@ const iconBtn = 'relative z-10 inline-flex shrink-0 cursor-pointer rounded-sm p-
 export function Leaderboard({ url, all, isLoading, href, header }: { url: string; all: CommunityScore[]; isLoading: boolean; href?: string; header?: React.ReactNode }) {
   const { nickname, following, myPubkey, addFollowing, removeFollowing, removeHighscore } = useCommunity();
   const scores = all.filter(s => s.url === url);
+  const tries = useCommunityTries(url);
   const [removedUrl, setRemovedUrl] = useState<string | null>(null); // the relays do not echo our own removal back
 
   return (
@@ -31,6 +39,8 @@ export function Leaderboard({ url, all, isLoading, href, header }: { url: string
           {scores.filter(s => !(removedUrl === url && s.pubkey === myPubkey)).slice(0, 20).map((s, i) => {
             const mine = s.pubkey === myPubkey;
             const friend = following.find(f => f.pubkey === s.pubkey);
+            // mine: the relays may lag behind this device
+            const total = mine ? Math.max(tries[s.pubkey] ?? 0, readAttempts(url) ?? 0) : tries[s.pubkey];
             return (
               <li key={s.pubkey} className={`grid grid-cols-2 items-center gap-x-2 gap-y-0 ${mine ? 'font-bold' : ''}`}>
                 <span className="flex items-center gap-1 min-w-0">
@@ -48,7 +58,7 @@ export function Leaderboard({ url, all, isLoading, href, header }: { url: string
                 <span className="flex items-center justify-end gap-1">
                   <span className="text-right">
                     {formatRank(s.rank)}
-                    <span className="block text-xs font-normal text-muted-foreground">{s.tries ? `${s.tries} ${s.tries === 1 ? 'try' : 'tries'}` : '? tries'}</span>
+                    <span className="block text-xs font-normal text-muted-foreground">{triesLabel(s.tries, total)}</span>
                   </span>
                   <Link href={replayLink({ query: url, moves: s.inputs, times: s.times })} aria-label={`Watch ${s.nickname}'s replay`} title="Watch the replay" className={iconBtn + ' hover:text-foreground'}>
                     <Clapperboard size={16} />

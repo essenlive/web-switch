@@ -3,6 +3,7 @@ import { createActor } from 'xstate';
 import switchMachine, { type Direction } from '@/lib/switchMachine';
 import { matrixFromParams } from '@/lib/matrixHelpers';
 import { APP, rankOf } from '@/lib/highscores';
+import type { TriesReport } from '@/lib/profile';
 
 export { APP, rankOf, formatRank } from '@/lib/highscores';
 
@@ -12,7 +13,7 @@ export const dTag = (url: string) => `${APP}:${url}`;
 
 const DIRECTIONS: Direction[] = ['up', 'left', 'down', 'right'];
 const MAX_MOVES = 500;
-const MAX_TRIES = 10000;
+export const MAX_TRIES = 10000;
 export const MAX_MESSAGE = 40;  // the note a player leaves with a record
 // Time challenge timestamps are self-reported (ms since the first move). Bounds only stop casual tampering.
 const MAX_TIME = 30 * 60 * 1000;
@@ -70,6 +71,27 @@ export function replay(url: string, inputs: Direction[], times?: number[], end?:
 
 // A removed score is the same replaceable event with an empty payload: relays keep only the newest, so it overwrites the score.
 export const TOMBSTONE = { v: 1, deleted: true } as const;
+
+// Tries are published apart from the score: one replaceable event per (player, grid, device), so no device overwrites another.
+export const TRIES_TAG = `${APP}-tries`;
+export const triesRef = (url: string) => `${TRIES_TAG}:${url}`;                          // `r` tag: every device of a grid
+export const triesDTag = (url: string, device: string) => `${TRIES_TAG}:${device}:${url}`; // `d` tag: one device
+
+// Self-reported, like the tries of a record. Null for a removed or malformed report.
+export function triesFromEvent(event: Event, url: string): TriesReport | null {
+  try {
+    if (event.kind !== SCORE_KIND || !verifyEvent(event)) return null;
+    const d = event.tags.find(t => t[0] === 'd')?.[1] ?? '';
+    const device = d.slice(TRIES_TAG.length + 1, d.indexOf(':', TRIES_TAG.length + 1));
+    if (!/^[a-z0-9]{8}$/.test(device) || d !== triesDTag(url, device)) return null;
+    const p = JSON.parse(event.content);
+    const count = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= MAX_TRIES;
+    if (p?.v !== 1 || !count(p.n) || (p.base !== undefined && !count(p.base))) return null;
+    return { device, n: p.n, ...(p.base ? { base: p.base } : {}) };
+  } catch {
+    return null;
+  }
+}
 
 // When (ms) a verified event says its author removed the score of this grid, else null.
 export function removalFromEvent(event: Event, url: string): number | null {

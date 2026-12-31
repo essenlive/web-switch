@@ -3,7 +3,7 @@ import { createActor } from 'xstate';
 import { finalizeEvent, generateSecretKey } from 'nostr-tools/pure';
 import switchMachine, { type Direction } from '@/lib/switchMachine';
 import { matrixFromParams, generateRandomMatrix, growLine, growMs } from '@/lib/matrixHelpers';
-import { scoreFromEvent, dTag, rankOf, SCORE_KIND } from '@/lib/scoreEvent';
+import { scoreFromEvent, triesFromEvent, triesDTag, dTag, rankOf, SCORE_KIND } from '@/lib/scoreEvent';
 import { parseFriendCode } from '@/lib/links';
 import { nip19 } from 'nostr-tools';
 import { getPublicKey } from 'nostr-tools/pure';
@@ -182,5 +182,21 @@ describe('time challenge', () => {
   it('timestamps do not belong on a normal grid, and timed moves are not valid there', () => {
     const g = lostGame();
     expect(scoreFromEvent(sign({ v: 1, nickname: 'bob', ...g }), GRID)).toBeNull();
+  });
+});
+
+describe('triesFromEvent', () => {
+  const tags = [['d', triesDTag(GRID, 'abcd1234')]];
+
+  it('reads the counter of one device', () => {
+    expect(triesFromEvent(sign({ v: 1, n: 3, base: 5 }, tags), GRID)).toEqual({ device: 'abcd1234', n: 3, base: 5 });
+  });
+
+  it('rejects another grid, a removed report, an absurd count and a score', () => {
+    expect(triesFromEvent(sign({ v: 1, n: 3 }, tags), '?s=other&cs=3x3')).toBeNull();
+    for (const content of [{ v: 1, deleted: true }, { v: 1, n: -1 }, { v: 1, n: 10001 }, { v: 1, n: 1, base: '2' }]) {
+      expect(triesFromEvent(sign(content, tags), GRID)).toBeNull();
+    }
+    expect(triesFromEvent(sign({ v: 1, n: 3 }), GRID)).toBeNull();
   });
 });

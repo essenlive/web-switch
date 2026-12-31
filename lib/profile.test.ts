@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { STORAGE_KEYS, loadHighscores, removeHighscore, saveHighscore, startAttempt, wipeProfile } from '@/lib/profile';
+import { STORAGE_KEYS, getDeviceId, loadHighscores, markTriesSent, mergeTries, pendingTries, readAttempts, sumTries, removeHighscore, saveHighscore, startAttempt, wipeProfile } from '@/lib/profile';
 
-const fakeStore = (init: Record<string, string>) => {
+const fakeStore = (init: Record<string, string> = {}) => {
   const m = new Map(Object.entries(init));
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k), m };
 };
@@ -68,5 +68,47 @@ describe('tries', () => {
     expect(startAttempt(daily, s)).toBeUndefined();
     removeHighscore(daily, s);
     expect(startAttempt(daily, s)).toBeUndefined();
+  });
+});
+
+describe('tries across devices', () => {
+  const grid = '?s=new&cs=6x8';
+  // what one device publishes and the other takes in
+  const send = (from: ReturnType<typeof fakeStore>, to: ReturnType<typeof fakeStore>) => mergeTries(grid, pendingTries(from), to);
+
+  it('adds up the counters of each device, however often they are synced', () => {
+    const phone = fakeStore(), laptop = fakeStore();
+    startAttempt(grid, phone); startAttempt(grid, phone);
+    startAttempt(grid, laptop);
+    send(phone, laptop); send(laptop, phone); send(phone, laptop);
+    expect(readAttempts(grid, phone)).toBe(3);
+    expect(readAttempts(grid, laptop)).toBe(3);
+    expect(startAttempt(grid, laptop)).toBe(4);
+  });
+  it('does not count twice the history that two devices already shared', () => {
+    const old = () => fakeStore({ [STORAGE_KEYS.attempts]: JSON.stringify({ [grid]: 5 }) });
+    const phone = old(), laptop = old();
+    startAttempt(grid, phone);
+    send(phone, laptop);
+    expect(readAttempts(grid, laptop)).toBe(6);
+  });
+  it('counts on top of the tries of a record brought from another device', () => {
+    const s = fakeStore();
+    saveHighscore(grid, 12, ['up'], undefined, s, 5);
+    expect(readAttempts(grid, s)).toBe(5);
+    expect(startAttempt(grid, s)).toBe(6);
+  });
+  it('publishes only what changed', () => {
+    const s = fakeStore();
+    startAttempt(grid, s);
+    const [report] = pendingTries(s);
+    expect(report).toMatchObject({ url: grid, device: getDeviceId(s), n: 1 });
+    markTriesSent(grid, report.signature, s);
+    expect(pendingTries(s)).toEqual([]);
+    startAttempt(grid, s);
+    expect(pendingTries(s)).toHaveLength(1);
+  });
+  it('keeps the largest shared history of the reports', () => {
+    expect(sumTries([{ device: 'a', n: 2, base: 5 }, { device: 'b', n: 1, base: 3 }])).toBe(8);
   });
 });

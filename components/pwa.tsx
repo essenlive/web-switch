@@ -4,16 +4,19 @@ import { useEffect } from 'react';
 import { ToastAction } from '@/components/ui/toast';
 import { useToast } from '@/hooks/useToast';
 import { InstallPrompt } from '@/components/installPrompt';
-import { publishPendingScores, syncMyScores } from '@/lib/nostr';
+import { publishPendingScores, publishPendingTries, syncMyScores } from '@/lib/nostr';
 
 // Registers the offline worker, offers the install (production only: a cached dev server is a trap) and sends scores played offline once the network is back
 export function Pwa() {
   const { toast } = useToast();
 
   useEffect(() => {
-    const push = () => { syncMyScores().then(() => publishPendingScores()); };
+    const push = () => { publishPendingTries(); syncMyScores().then(() => publishPendingScores()); };
+    // an installed app stays open for days: coming back to it is when another device may have played
+    const onVisible = () => { if (document.visibilityState === 'visible' && navigator.onLine) push(); };
     if (navigator.onLine) push();
     addEventListener('online', push);
+    document.addEventListener('visibilitychange', onVisible);
 
     if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator) {
       const v = encodeURIComponent(process.env.NEXT_PUBLIC_UPDATED_AT ?? '');
@@ -35,7 +38,10 @@ export function Pwa() {
       const hadController = !!navigator.serviceWorker.controller;
       navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) reload(); });
     }
-    return () => removeEventListener('online', push);
+    return () => {
+      removeEventListener('online', push);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [toast]);
 
   return <InstallPrompt />;

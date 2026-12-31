@@ -24,7 +24,8 @@ The board is `number[][]` (values 1–4, row 0 at the bottom of the display). Th
 | Social | [hooks/useCommunity.ts](../hooks/useCommunity.ts), [lib/communityStorage.ts](../lib/communityStorage.ts), [lib/links.ts](../lib/links.ts) | Nickname, friends (max 30, `MAX_FRIENDS`, so the key + friends transfer link fits one QR code), friend/key links. |
 | Leaderboard | [hooks/useCommunityScores.ts](../hooks/useCommunityScores.ts), [components/leaderboard.tsx](../components/leaderboard.tsx) | Subscribe, dedupe per pubkey, sort ascending. The "Ranking" title and the My community / World toggle sit at the top of the list block (`header` prop), on `/leaderboard` (opens on the daily puzzle) and on the end screen. |
 | Grid actions | [components/gridActions.tsx](../components/gridActions.tsx) | `Action` is the only icon button of grid screens (link or button, same size/hover/ring). `GridActions` lists the doors (play, replay, leaderboard, solver); `hide` drops the one you are on. Rule: one screen state, one action bar (the score bar is hidden once the game ends; the end screen is the bar then). `RecordsTray` is the records of a grid as one tray that opens its leaderboard. Under the grid: game (row 1: moves, tries, restart; row 2: records, solver), `/replay` (play, solver, records), `/solver` (play, start solver, records). The solver shows the end screen (`solver` prop) once it has a solution. |
-| Score sync | `syncMyScores` in [lib/nostr.ts](../lib/nostr.ts) | Copies the scores this key published (other devices, restored key) into the local highscores when missing or better. Run once per page load and after a key import. |
+| Score sync | `syncMyScores` in [lib/nostr.ts](../lib/nostr.ts) | Copies the scores this key published (other devices, restored key) into the local highscores when missing or better. Run once per page load, when the app comes back to the foreground and after a key import. |
+| Tries sync | `publishPendingTries` / `pullTries` in [lib/nostr.ts](../lib/nostr.ts), counters in [lib/profile.ts](../lib/profile.ts) | One counter per (player, grid, device), see section 6. |
 | UI | [components/](../components) (`grid`, `score`, `endScreen`, `inputList`, `helpScreen`, …) | Presentational; props only, no machine access. |
 | Records | [components/records.tsx](../components/records.tsx) | World / community / own best of a grid with the owner's name; used by the score bar, `/replay` and `/solver` (reads the leaderboard hooks itself). |
 | Input | [hooks/use-controls.ts](../hooks/use-controls.ts) | Arrow keys, space, swipe → callbacks. |
@@ -106,6 +107,15 @@ So **the machine is the scoring rule**: change it and every historical score is 
 **Standings** ([lib/standings.ts](../lib/standings.ts)): over the daily grids of the last 30 days. A lost grid counts as a last place (p = 1), a grid nobody solved is left out, a first place needs a second solver. Score (shrunken average rank), first places, average rank, moves and tries; the player picks the sort, and the "?" of a row opens the per grid calculation in a popup.
 
 `useCommunityScores` keeps the newest event per pubkey and sorts by `score` ascending. `Leaderboard` only displays `s.score` as "N coups".
+
+### Tries
+
+Tries have their own events, so that two devices with the same key never overwrite each other: kind `30078`, tags `d = switch-tries:{device}:{url}`, `r = switch-tries:{url}` (all devices of a grid) and `t = switch-tries` (all counters of a key, for the profile deletion), content `{ v: 1, n, base? }`. `n` is what this device counted. `base` is history that no device can claim (counted before counters were per device). Total = largest `base` + sum of `n`, and never less than the tries of the record. Self-reported: nothing can check it.
+
+- published 5 s after a try starts, and just before a record; what no relay accepts stays pending (`localTriesSent`) and goes on the next load, reconnection or return to the app, 20 at a time;
+- only with a nickname, like scores;
+- the game page merges the other devices' counters when it opens (`pullTries`);
+- the leaderboard shows `record at try 3 of 12`. A record made before tries were counted shows `? tries`.
 
 ## 7. Extension points and traps for a new mode
 
