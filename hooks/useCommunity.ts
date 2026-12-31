@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { nip19 } from 'nostr-tools';
-import { getMyPubkey, listMyScoreUrls, publishScore, resetKey, syncMyScores, unpublishScore } from '@/lib/nostr';
+import { getMyPubkey, listMyScoreUrls, publishPendingTries, publishScore, resetKey, syncMyScores, unpublishScore, unpublishTries } from '@/lib/nostr';
 import { loadHighscores, removeHighscore as removeLocalHighscore, wipeProfile, type Highscore } from '@/lib/profile';
 import { loadSettings, saveSettings, NICKNAME_RE, MAX_FRIENDS, type CommunitySettings } from '@/lib/communityStorage';
 import { parseFriendCode } from '@/lib/links';
@@ -46,6 +46,7 @@ export function useCommunity() {
     loadHighscores().forEach(({ url, inputs, times, end, message, tries }) => {
       if (inputs?.length) publishScore(url, { nickname, inputs, ...(times ? { times, end } : {}), ...(tries ? { tries } : {}), ...(message ? { message } : {}) });
     });
+    publishPendingTries(); // tries counted before there was a nickname
     return null;
   };
 
@@ -56,10 +57,11 @@ export function useCommunity() {
     setHighscores(loadHighscores());
   };
 
-  // Wipes the nickname, friends and highscores here, and every score this identity published. Ends with a new key.
+  // Wipes the nickname, friends and highscores here, and every score and try count this identity published. Ends with a new key.
   const deleteProfile = async () => {
     const urls = new Set([...highscores.map(h => h.url), ...(await listMyScoreUrls())]);
     urls.forEach(unpublishScore);
+    await unpublishTries();
     wipeProfile();
     setMyPubkey(resetKey());
     setSettings({ nickname: null, following: [] });

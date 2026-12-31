@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react';
-import { subscribeScores } from '@/lib/nostr';
+import { subscribeScores, subscribeTries } from '@/lib/nostr';
+import { sumTries, type TriesReport } from '@/lib/profile';
 import type { CommunityScore } from '@/lib/scoreEvent';
 
 // urls = the grids to load ; authors = null -> world ; [] -> no subscription
@@ -32,4 +33,21 @@ export function useCommunityScores(urls: string[], authors: string[] | null) {
   }, [key]);
 
   return { scores, isLoading };
+}
+
+// Tries so far of each player on a grid (pubkey -> total of their devices), absent if they published none
+export function useCommunityTries(url: string) {
+  const [state, setState] = useState<{ url: string; tries: Record<string, number> }>({ url, tries: {} });
+
+  useEffect(() => {
+    const reports = new Map<string, Map<string, TriesReport>>(); // pubkey -> device -> report
+    return subscribeTries(url, (pubkey, report) => {
+      const devices = reports.get(pubkey) ?? new Map<string, TriesReport>();
+      reports.set(pubkey, devices.set(report.device, report));
+      const total = sumTries([...devices.values()]);
+      setState(s => ({ url, tries: { ...(s.url === url ? s.tries : {}), [pubkey]: total } }));
+    });
+  }, [url]);
+
+  return state.url === url ? state.tries : {};
 }

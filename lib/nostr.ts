@@ -2,8 +2,8 @@ import { SimplePool } from 'nostr-tools/pool';
 import { finalizeEvent, generateSecretKey, getPublicKey, type Event } from 'nostr-tools/pure';
 import { bytesToHex, hexToBytes } from 'nostr-tools/utils';
 import { nip19 } from 'nostr-tools';
-import { APP, MAX_MESSAGE, SCORE_KIND, replay, TOMBSTONE, dTag, removalFromEvent, scoreFromEvent, type CommunityScore, type ScorePayload } from '@/lib/scoreEvent';
-import { STORAGE_KEYS, loadHighscores, readBest, saveHighscore, setMessage } from '@/lib/profile';
+import { APP, MAX_MESSAGE, SCORE_KIND, TRIES_TAG, triesDTag, triesFromEvent, triesRef, replay, TOMBSTONE, dTag, removalFromEvent, scoreFromEvent, type CommunityScore, type ScorePayload } from '@/lib/scoreEvent';
+import { STORAGE_KEYS, loadHighscores, markTriesSent, mergeTries, pendingTries, readBest, saveHighscore, setMessage, triesKeys, type TriesReport } from '@/lib/profile';
 import { NICKNAME_RE, loadSettings } from '@/lib/communityStorage';
 
 export const RELAYS = ['wss://relay.damus.io', 'wss://nos.lol', 'wss://relay.primal.net'];
@@ -196,4 +196,80 @@ export function subscribeScores(urls: string[], authors: string[] | null, onScor
         if (at !== null) onRemoved?.(url, event.pubkey, at);
     } });
   return () => sub.close();
+}
+
+const TRIES_DELAY = 5000;  // quick restarts make one publication
+const TRIES_BATCH = 20;    // relays throttle bursts: what is left goes with the next push
+const triesTags = (url: string, device: string) => [['d', triesDTag(url, device)], ['r', triesRef(url)], ['t', TRIES_TAG]];
+let triesTimer: ReturnType<typeof setTimeout> | undefined;
+
+export function scheduleTries(): void {
+  clearTimeout(triesTimer);
+  triesTimer = setTimeout(() => publishPendingTries(), TRIES_DELAY);
+}
+
+// Publishes the counters of this device that the relays do not have yet. `url` goes first (a record is about to be published).
+// What no relay accepts (offline) stays pending.
+export function publishPendingTries(url?: string): void {
+  const sk = getSecretKey();
+  if (!sk || !loadSettings().nickname || !navigator.onLine) return;
+  const pending = pendingTries().sort((a, b) => Number(b.url === url) - Number(a.url === url)).slice(0, TRIES_BATCH);
+  for (const { url, device, n, base, signature } of pending) {
+    const d = triesDTag(url, device);
+    const created_at = Math.max(Math.floor(Date.now() / 1000), (lastPublished.get(d) ?? 0) + 1);
+    lastPublished.set(d, created_at);
+    const event = finalizeEvent({ kind: SCORE_KIND, created_at, tags: triesTags(url, device), content: JSON.stringify({ v: 1, n, ...(base ? { base } : {}) }) }, sk);
+    Promise.any(getPool().publish(RELAYS, event)).then(() => markTriesSent(url, signature)).catch(() => {});
+  }
+}
+
+// Brings the tries made on other devices for this grid. True if there was anything to merge.
+export async function pullTries(url: string): Promise<boolean> {
+  const pk = getMyPubkey();
+  if (!pk || !navigator.onLine) return false;
+  try {
+    const events = await getPool().querySync(RELAYS, { kinds: [SCORE_KIND], authors: [pk], '#r': [triesRef(url)] }, { maxWait: 3000 });
+    const reports = events.map(e => triesFromEvent(e, url)).filter((r): r is TriesReport => r !== null);
+    mergeTries(url, reports);
+    return reports.length > 0;
+  } catch { return false; }
+}
+
+// Every player's reports for a grid, the newest of each device
+export function subscribeTries(url: string, onReport: (pubkey: string, report: TriesReport) => void) {
+  const newest = new Map<string, number>(); // (pubkey, d) -> created_at
+  const sub = getPool().subscribeMany(RELAYS, { kinds: [SCORE_KIND], '#r': [triesRef(url)], limit: 1000 },
+    { onevent(event: Event) {
+        const report = triesFromEvent(event, url);
+        if (!report) return;
+        const k = `${event.pubkey}|${report.device}`;
+        if ((newest.get(k) ?? 0) >= event.created_at) return;
+        newest.set(k, event.created_at);
+        onReport(event.pubkey, report);
+    } });
+  return () => sub.close();
+}
+
+// Overwrites every try counter of this identity with a tombstone. Read before the profile is wiped.
+export async function unpublishTries(): Promise<void> {
+  const sk = getSecretKey();
+  if (!sk) return;
+  const pk = getPublicKey(sk);
+  const keys = new Map(triesKeys().map(k => [triesDTag(k.url, k.device), k]));
+  try {
+    const events = await getPool().querySync(RELAYS, { kinds: [SCORE_KIND], authors: [pk], '#t': [TRIES_TAG], limit: 500 }, { maxWait: 3000 });
+    for (const e of events) {
+      const url = e.tags.find(t => t[0] === 'r')?.[1]?.slice(TRIES_TAG.length + 1);
+      const r = url ? triesFromEvent(e, url) : null;
+      if (url && r) keys.set(triesDTag(url, r.device), { url, device: r.device });
+    }
+  } catch {}
+  const now = Math.floor(Date.now() / 1000);
+  for (const [d, { url, device }] of keys) {
+    const events = [
+      finalizeEvent({ kind: SCORE_KIND, created_at: Math.max(now, (lastPublished.get(d) ?? 0) + 1), tags: triesTags(url, device), content: JSON.stringify(TOMBSTONE) }, sk),
+      finalizeEvent({ kind: 5, created_at: now, tags: [['a', `${SCORE_KIND}:${pk}:${d}`], ['k', String(SCORE_KIND)]], content: '' }, sk),
+    ];
+    events.forEach(e => getPool().publish(RELAYS, e).forEach(p => p.catch(() => {})));
+  }
 }
