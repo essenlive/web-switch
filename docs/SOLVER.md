@@ -131,12 +131,15 @@ Total 2 + 4 + 2 + 2 = 10 coups. Seulement 4 poussées : les 6 autres coups sont 
 
 ### 3.3 Le coût d'une position
 
-Pour comparer des positions qui ne sont pas encore gagnées, tous les moteurs (sauf l'exact) utilisent le même coût, plus petit = meilleur :
+Pour comparer des positions qui ne sont pas encore gagnées, tous les moteurs (sauf l'exact) utilisent la même formule de coût, plus petit = meilleur, mais pas les mêmes poids :
 
 ```
 coût = tileWeight × tuiles restantes  +  nearness  +  moveWeight × coups joués
-         (8)                                                         (1)
+génétique (8)                                                        (1)
+faisceau  (2)                                                        (2)
 ```
+
+Les exemples ci-dessous utilisent les poids du génétique (8 et 1). Le faisceau pèse moins les tuiles et plus les coups : un poids de tuile élevé le pousse à encaisser la première ligne venue au détriment des suivantes. Sur 16 grilles 6×8 à largeur 800, passer de 8 / 1 à 2 / 2 raccourcit les solutions de 55 à 46 coups en moyenne. Le génétique, lui, ne gagne plus les grandes grilles avec 2 / 2.
 
 **`nearness`** mesure à quel point on est proche de la prochaine ligne. Pour gagner il faut retirer `lignes − 1` rangées (ou `colonnes − 1` colonnes). Chaque ligne coûte ses tuiles qui ne sont pas de la couleur majoritaire de la ligne ; `nearness` est la somme des `n − 1` lignes les moins chères, en prenant le meilleur entre rangées et colonnes.
 
@@ -234,36 +237,31 @@ flowchart TD
 
 Une grille 6×6 a 24 cases de poussée, donc avec `W = 25`, jusqu'à 600 candidats par couche (moins après déduplication) pour 25 gardés.
 
-**Tour 0 (largeur 25)** : tuiles restantes et `nearness` du meilleur candidat de chaque couche.
+**Tour 0 (largeur 25)** : tuiles restantes et `nearness` de la position la moins chère de chaque couche.
 
-| Couche | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Tuiles | 36 | 36 | 30 | 30 | 30 | 30 | 25 | 20 | 16 | 15 | 12 | 4 | **2** |
-| `nearness` | 13 | 10 | 13 | 11 | 10 | 9 | 8 | 7 | 5 | 4 | 3 | 1 | **0** |
+| Couche | 1 | 3 | 7 | 10 | 11 | 14 | 16 | 17 |
+|---|---|---|---|---|---|---|---|---|
+| Tuiles | 36 | 30 | 25 | 24 | 20 | 16 | **4** | 4 |
+| `nearness` | 14 | 13 | 8 | 10 | 8 | 5 | **1** | 1 |
 
-Chaque ligne retirée fait baisser les tuiles ; entre deux, c'est `nearness` qui descend. À la couche 13 une poussée gagne : **53 coups** (après `prune`), en une fraction de seconde. Une couche de plus du même tour descend à **49**.
+Chaque ligne retirée fait baisser les tuiles ; entre deux, c'est `nearness` qui descend (pas toujours : la moins chère d'une couche n'est pas forcément l'enfant de la précédente). À la couche 17 une poussée gagne : **46 coups** (après `prune`), en une fraction de seconde. Deux couches plus loin, le même tour descend à **41**.
 
-**Tours suivants** (la solution courante sert de borne) :
+**Tours suivants** (la solution courante sert de borne), meilleure solution à la fin de chaque tour :
 
-| Tour | Largeur | Meilleure solution |
-|---|---|---|
-| 0 | 25 | 53, puis 49 |
-| 1 | 50 | 45, puis **40** |
-| 2 | 100 | 40 (pas mieux) |
-| 3 | 200 | **37** |
-| 4, 5… | 400, 800… | 37 (pas mieux) |
-
-Le benchmark à 10 s donne 32 coups pour cette grille : les tours plus larges, avec le temps, améliorent encore.
+| Tour | 0 | 1 | 2, 3 | 4, 5 | 6 | 7 à 9 | 10 |
+|---|---|---|---|---|---|---|---|
+| Largeur | 25 | 50 | 100, 200 | 400, 800 | 1 600 | 3 200 à 12 800 | 25 600 |
+| Coups | 41 ou moins | 41 | 40 | 37 | 35 | 33 | **32** |
 
 | Option | Défaut | Effet |
 |---|---|---|
 | `startWidth` | 25 | Largeur du premier tour |
 | `maxWidth` | 25 600 | Largeur du dernier tour, puis le moteur s'arrête (`done`) |
 | `maxLayers` | 120 | Poussées maximum par solution |
-| `tileWeight`, `moveWeight` | 8, 1 | Le coût de la section 3.3 |
+| `tileWeight`, `moveWeight` | 2, 2 | Le coût de la section 3.3 |
 
-**Forces.** Rapide (première solution en moins de 0,3 s partout, même en 10×10), déterministe, le seul à gagner en 10×10 dans le benchmark.
-**Faiblesses.** Il garde seulement les moins chères : si le bon chemin passe par une position qui semble mauvaise à court terme, il est perdu pour toujours. Il n'a aucune diversité. En 10×10 les solutions (147 à 217 coups) sont sûrement loin de l'optimum, parce que `nearness` y devient un guide trop grossier.
+**Forces.** Rapide (première solution en moins d'une seconde, même en 10×10), déterministe, le seul à gagner en 10×10 dans le benchmark.
+**Faiblesses.** Il garde seulement les moins chères : si le bon chemin passe par une position qui semble mauvaise à court terme, il est perdu pour toujours. Il n'a aucune diversité. En 10×10 les solutions (152 à 166 coups) sont sûrement loin de l'optimum, parce que `nearness` y devient un guide trop grossier.
 
 ---
 
@@ -408,9 +406,10 @@ Résultats du benchmark (10 s par moteur, coups de la meilleure solution) :
 |---|---|---|---|---|---|
 | 4×4 a / b | 10 / 13 | 10 / 13 | 10 / 13 | 10 / 13 | 10 / 13 |
 | 5×5 a / b | 18 / 18 | 18 / 19 | 18 / 18 | 18 / 18 | 18 / 18 |
-| 6×6 a / b / c | ? | 42 / 27 / 40 | 38 / 29 / 34 | 37 / 31 / 37 | **32 / 27 / 37** |
-| 8×8 a / b / c / d | ? | aucune | 96 / 95 / **59** / 81 | 105 / 90 / 77 / 68 | **78 / 78** / 66 / **61** |
-| 10×10 a / b | ? | aucune | aucune | aucune | **217 / 147** |
+| 6×6 a / b / c | ? | 42 / 27 / 40 | 38 / 29 / 34 | 37 / 31 / 37 | **33 / 27 / 33** |
+| 8×6 a / b (6×8 du jeu) | ? | 51 / aucune | 54 / 52 | 44 / 48 | **33 / 47** |
+| 8×8 a / b / c / d | ? | aucune | 96 / 95 / **59** / 81 | 105 / 90 / 77 / 68 | **66 / 68 / 59 / 57** |
+| 10×10 a / b | ? | aucune | aucune | aucune | **166 / 152** |
 
 ```mermaid
 flowchart TD

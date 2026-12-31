@@ -81,6 +81,8 @@ const NOT_WON = 1_000_000;
 const HOPELESS = 2_000_000;
 const STALE_STAGES = 3; // stages in a row without progress before a pass starts over
 
+export const GA_WEIGHTS = { tileWeight: 8, moveWeight: 1 }; // the beam search has its own, see beam.ts
+
 export function mulberry32(seed: number) {
     let a = seed >>> 0;
     return () => {
@@ -111,8 +113,8 @@ export function createGA(canva: number[][], options: GAOptions = {}) {
     const maxStages = options.maxStages ?? 30;
     const stageGenerations = maxStages === 1 ? Infinity : options.generations ?? 15; // one stage = a plain GA, it runs until stopped
     const elite = Math.min(options.elite ?? Math.max(2, Math.round(population * 0.02)), population - 1);
-    const tileWeight = options.tileWeight ?? 8;
-    const moveWeight = options.moveWeight ?? 1;
+    const tileWeight = options.tileWeight ?? GA_WEIGHTS.tileWeight;
+    const moveWeight = options.moveWeight ?? GA_WEIGHTS.moveWeight;
     const rand = mulberry32(options.seed ?? 1);
     const pushes = options.pushes ?? false;
     // A push gene is a byte around 128, the signed distance along the ring from the cursor (small ones more likely)

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { GA_WEIGHTS } from '@/lib/solver/ga'
 import { nearness, nearnessDetail, isWon } from '@/lib/solver/simulate'
 import { FRAMES, MOVE_WEIGHT, OPTIMUM, SOL, TILE_WEIGHT } from '../data'
 import { ChartBox, LineChart } from '../charts'
@@ -72,8 +73,8 @@ export function Cost() {
       from: () => { stage.setCosts(true); showCost(0) }, animate: () => stage.walk(SOL[0]), show: () => { stage.setCosts(true); showCost(1) } },
     { title: 'Following the cost along the optimum',
       body: <>
-        <p>Drag the slider: the grid replays the optimum move by move and the cost updates. It goes up during the walk, comes down a little when the nearness drops, then <strong>falls at move {dropAt}</strong>: a column disappears, 4 tiles fewer, 32 less on the cost.</p>
-        <p>Change the weights. On this small grid, even a move weight of 3 keeps the cost of move {dropAt} under the starting cost, so the path stays worth it. On big grids, where reaching a line takes a long walk, it no longer holds: in the 8×8 measurements, move weights of 2 and more prevent winning some grids.</p>
+        <p>Drag the slider: the grid replays the optimum move by move and the cost updates. It goes up during the walk, then <strong>falls at move {dropAt}</strong>: a column disappears, 4 tiles fewer, {4 * TILE_WEIGHT} less on the cost for the tiles alone.</p>
+        <p>Change the weights. The cost of move {dropAt} can stay above the starting cost: the beam only compares positions reached after the same number of pushes. A heavy tile weight makes a search take the first line it can, at the price of the next ones: on 6×8 grids, the beam finds shorter solutions with {TILE_WEIGHT} per tile and {MOVE_WEIGHT} per move than with 8 and 1. The genetic search keeps {GA_WEIGHTS.tileWeight} and {GA_WEIGHTS.moveWeight}: with lighter tiles and dearer moves it stops winning big grids.</p>
       </>,
       extra: lab,
       show: () => { stage.setCosts(true); showCost(k, { step: `after ${plural(k, 'move')} of the optimum` }) } },

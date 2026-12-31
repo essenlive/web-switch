@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { createGA, mulberry32, type GASnapshot } from '@/lib/solver/ga'
+import { createGA, GA_WEIGHTS, mulberry32, type GASnapshot } from '@/lib/solver/ga'
 import { createState, MOVE_LETTERS } from '@/lib/solver/simulate'
 import { CANVA, OPTIMUM } from '../data'
 import { ChartBox, LineChart } from '../charts'
@@ -119,8 +119,8 @@ export function Genetic() {
       show: () => { setPanel('decoder'); setScrub(0); showDecoder(genome, 0) } },
     { title: 'Its value: the useful prefix',
       body: <>
-        <p>At each accepted move, we compute the cost of the previous section. The value of a genome is <strong>the best cost met along the way</strong>: here {exampleResult.best}, reached after {exampleResult.used} genes, against {exampleResult.start} at the start. The dark genes are this &ldquo;useful prefix&rdquo;.</p>
-        <p>What follows, the tail, does not count: the cost goes back up (each move costs 1) and the genome gains nothing by playing it. It is a free zone where mutations can explore without breaking anything. A genome that wins is worth its number of moves, which always beats a position that is not won.</p>
+        <p>At each accepted move, we compute the cost of the previous section, with the weights of the genetic search: {GA_WEIGHTS.tileWeight} per tile and {GA_WEIGHTS.moveWeight} per move. The value of a genome is <strong>the best cost met along the way</strong>: here {exampleResult.best}, reached after {exampleResult.used} genes, against {exampleResult.start} at the start. The dark genes are this &ldquo;useful prefix&rdquo;.</p>
+        <p>What follows, the tail, does not count: the cost goes back up (each move costs {GA_WEIGHTS.moveWeight}) and the genome gains nothing by playing it. It is a free zone where mutations can explore without breaking anything. A genome that wins is worth its number of moves, which always beats a position that is not won.</p>
       </>,
       show: () => { setPanel('decoder'); const s = Math.min(exampleResult.used + 1, genome.length); setScrub(s); showDecoder(genome, s) } },
     { title: 'A random population',

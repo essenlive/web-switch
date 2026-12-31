@@ -4,9 +4,8 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { Copy, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { ENGINE_PRESETS, FIELDS, type EngineSpec } from '@/lib/solver/engines'
-
-export const freshVariants = (): EngineSpec[] => ENGINE_PRESETS.map(p => ({ ...p, options: { ...p.options } }))
+import { FIELDS, type EngineSpec } from '@/lib/solver/engines'
+import { freshVariants } from '@/lib/solver/presets'
 
 const input = 'w-full p-2 rounded-md border bg-background text-foreground disabled:opacity-60'
 

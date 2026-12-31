@@ -1,3 +1,4 @@
+import { BEAM_WEIGHTS } from './beam';
 import { replaySlots } from './exact';
 import { prune } from './ga';
 import { applySlot, ringIndex, ringSlot, slotCount, slotLetters, walkDistance } from './ring';
@@ -66,7 +67,7 @@ interface Link { slot: number; prev: Link | null }
 interface Node { state: SimState; moves: number; cost: number; tiles: number; near: number; link: Link | null }
 
 // One round of the beam search with a fixed width, layer by layer
-export function beamTrace(canva: number[][], width: number, { tileWeight = 8, moveWeight = 1, maxLayers = 120 } = {}): BeamTrace {
+export function beamTrace(canva: number[][], width: number, { tileWeight = BEAM_WEIGHTS.tileWeight, moveWeight = BEAM_WEIGHTS.moveWeight, maxLayers = 120 } = {}): BeamTrace {
     const root = createState(canva), scratch = createState(canva), rebuilt = createState(canva);
     let layer: Node[] = [{ state: root, moves: 0, cost: root.rows * root.cols * tileWeight + nearness(root), tiles: root.rows * root.cols, near: nearness(root), link: null }];
     const seen = new Map<number, number>(), layers: BeamLayer[] = [];

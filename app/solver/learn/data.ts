@@ -1,3 +1,4 @@
+import { BEAM_WEIGHTS } from '@/lib/solver/beam'
 import { benchGrid } from '@/lib/solver/benchGrids'
 import { solveExact } from '@/lib/solver/exact'
 import { isWon, nearness, type SimState } from '@/lib/solver/simulate'
@@ -13,7 +14,7 @@ export const ACTIONS = decompose(CANVA, SOL)            // four pushes, each wit
 export const ACTION_END = ACTIONS.reduce<number[]>((acc, a) => [...acc, (acc.at(-1) ?? 0) + a.cost], []) // moves so far: 2, 6, 8, 10
 export const EXACT = exactTrace(CANVA)                  // the whole exact search, position by position
 
-// The same costs as the beam search and the genetic search
-export const TILE_WEIGHT = 8
-export const MOVE_WEIGHT = 1
-export const cost = (s: SimState, moves: number) => s.rows * s.cols * TILE_WEIGHT + (isWon(s) ? 0 : nearness(s)) + moves * MOVE_WEIGHT
+// The two approximate searches share the formula but not the weights
+export const TILE_WEIGHT = BEAM_WEIGHTS.tileWeight
+export const MOVE_WEIGHT = BEAM_WEIGHTS.moveWeight
+export const cost = (s: SimState, moves: number, w = BEAM_WEIGHTS) => s.rows * s.cols * w.tileWeight + (isWon(s) ? 0 : nearness(s)) + moves * w.moveWeight

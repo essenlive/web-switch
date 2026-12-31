@@ -17,7 +17,7 @@ interface Result {
 
 interface Job { grid: string; variant: EngineSpec }
 
-const SIZES = ['4x4', '5x5', '6x6', '8x8', '10x10']
+const SIZES = ['4x4', '5x5', '6x6', '8x6', '8x8', '10x10']
 const sizeOf = (grid: string) => grid.split(':')[0]
 const key = (grid: string, variant: string) => `${grid}|${variant}`
 
@@ -27,7 +27,7 @@ export function Benchmark({ variants, setVariants, picked, setPicked }: {
   picked: string[]
   setPicked: (ids: string[]) => void
 }) {
-  const [grids, setGrids] = useState<string[]>(['4x4:a', '6x6:a', '8x8:a', '8x8:b'])
+  const [grids, setGrids] = useState<string[]>(['4x4:a', '6x6:a', '8x6:a', '8x8:a'])
   const [seconds, setSeconds] = useState(5)
   const [results, setResults] = useState<Record<string, Result>>({})
   const [running, setRunning] = useState(false)

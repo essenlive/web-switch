@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -10,7 +10,7 @@ import { matrixFromParams } from '@/lib/matrixHelpers'
 import { BENCH_GRIDS, benchGrid } from '@/lib/solver/benchGrids'
 import { Benchmark } from './benchmark'
 import { Run } from './run'
-import { freshVariants } from './variants'
+import { defaultSettings, loadSettings, saveSettings, type SolverSettings } from '@/lib/solver/presets'
 
 const field = 'w-full p-2 rounded-md border bg-background text-foreground'
 
@@ -20,10 +20,21 @@ const Learn = dynamic(() => import('./learn'), { loading: () => <p className="p-
 function SolverTool() {
   const params = useSearchParams()
   const router = useRouter()
-  const [variants, setVariants] = useState(freshVariants)
+  // Engine presets and ticked engines, kept in localStorage: read after mount (no storage on the server)
+  const [settings, setSettings] = useState(defaultSettings)
+  const [loaded, setLoaded] = useState(false)
   // ?e=<engine id> opens the tool with that engine chosen (the explanation links here)
-  const [runPick, setRunPick] = useState(() => { const e = params.get('e'); return e && freshVariants().some(v => v.id === e) ? [e] : ['beam'] })
-  const [benchPick, setBenchPick] = useState(['ga-staged', 'beam', 'exact'])
+  const asked = params.get('e')
+  useEffect(() => {
+    const saved = loadSettings()
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSettings(asked && saved.variants.some(v => v.id === asked) ? { ...saved, runPick: [asked] } : saved)
+    setLoaded(true)
+  }, [asked])
+  useEffect(() => { if (loaded) saveSettings(settings) }, [loaded, settings])
+  const { variants, runPick, benchPick } = settings
+  const set = <K extends keyof SolverSettings>(key: K) => (value: SolverSettings[K]) => setSettings(s => ({ ...s, [key]: value }))
+  const setVariants = set('variants'), setRunPick = set('runPick'), setBenchPick = set('benchPick')
 
   const seed = params.get('s') || ''
   const { validParams, error, input } = useMemo(() => matrixFromParams({

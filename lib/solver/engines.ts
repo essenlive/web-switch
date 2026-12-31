@@ -1,6 +1,6 @@
-import { createBeam, type BeamOptions } from './beam';
+import { BEAM_WEIGHTS, createBeam, type BeamOptions } from './beam';
 import { solveExact } from './exact';
-import { createGA, type GAOptions, type GAStats } from './ga';
+import { createGA, GA_WEIGHTS, type GAOptions, type GAStats } from './ga';
 
 // Every way of searching, as data: what the worker runs, what the page lets you change, what the benchmark compares.
 
@@ -25,9 +25,9 @@ export interface Field {
     step?: number;
 }
 
-const WEIGHTS: Field[] = [
-    { key: 'tileWeight', label: 'Tile weight', hint: 'Cost of a tile left on the grid, against one tile off its line', type: 'number', fallback: '8', min: 0, step: 1 },
-    { key: 'moveWeight', label: 'Move weight', hint: 'Cost of a move played. 0 ignores the length, 2 and more stalls some grids', type: 'number', fallback: '1', min: 0, step: 0.5 },
+const weights = (tile: number, move: number): Field[] => [
+    { key: 'tileWeight', label: 'Tile weight', hint: 'Cost of a tile left on the grid, against one tile off its line', type: 'number', fallback: String(tile), min: 0, step: 1 },
+    { key: 'moveWeight', label: 'Move weight', hint: 'Cost of a move played. 0 ignores the length, too much can stall the search', type: 'number', fallback: String(move), min: 0, step: 0.5 },
 ];
 
 export const FIELDS: Record<EngineKind, Field[]> = {
@@ -39,14 +39,14 @@ export const FIELDS: Record<EngineKind, Field[]> = {
         { key: 'beam', label: 'Beam', hint: 'Positions kept between two stages', type: 'number', fallback: '100', min: 1, step: 10 },
         { key: 'elite', label: 'Elite', hint: 'Genomes kept as they are. Empty: 2% of the population', type: 'number', fallback: 'auto', min: 0, step: 1 },
         { key: 'seed', label: 'Seed', hint: 'Same seed and grid, same run', type: 'number', fallback: '1', min: 0, step: 1 },
-        ...WEIGHTS,
+        ...weights(GA_WEIGHTS.tileWeight, GA_WEIGHTS.moveWeight),
         { key: 'pushes', label: 'Push genes', hint: 'A gene is a push, as a distance along the ring from the cursor, instead of a single move', type: 'boolean' },
     ],
     beam: [
         { key: 'startWidth', label: 'Start width', hint: 'Positions kept per layer in the first round. The width doubles every round', type: 'number', fallback: '25', min: 1, step: 25 },
         { key: 'maxWidth', label: 'Max width', hint: 'The search ends after the round of this width', type: 'number', fallback: '25600', min: 1, step: 1000 },
         { key: 'maxLayers', label: 'Max layers', hint: 'Pushes in a solution, a round ends there', type: 'number', fallback: '120', min: 1, step: 10 },
-        ...WEIGHTS,
+        ...weights(BEAM_WEIGHTS.tileWeight, BEAM_WEIGHTS.moveWeight),
     ],
     exact: [
         { key: 'maxNodes', label: 'Max positions', hint: 'It gives up (and says a lower bound) after expanding this many. Small grids only', type: 'number', fallback: '2000000', min: 1000, step: 100000 },
