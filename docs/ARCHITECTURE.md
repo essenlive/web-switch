@@ -23,7 +23,7 @@ The board is `number[][]` (values 1–4, row 0 at the bottom of the display). Th
 | Network | [lib/nostr.ts](../lib/nostr.ts) | Key storage, `publishScore`, `subscribeScores`. |
 | Social | [hooks/useCommunity.ts](../hooks/useCommunity.ts), [lib/communityStorage.ts](../lib/communityStorage.ts), [lib/links.ts](../lib/links.ts) | Nickname, friends (max 30, `MAX_FRIENDS`, so the key + friends transfer link fits one QR code), friend/key links. |
 | Leaderboard | [hooks/useCommunityScores.ts](../hooks/useCommunityScores.ts), [components/leaderboard.tsx](../components/leaderboard.tsx) | Subscribe, dedupe per pubkey, sort ascending. The "Ranking" title and the My community / World toggle sit at the top of the list block (`header` prop), on `/leaderboard` (opens on the daily puzzle) and on the end screen. |
-| Grid actions | [components/gridActions.tsx](../components/gridActions.tsx) | `Action` is the only icon button of grid screens (link or button, same size/hover/ring). `GridActions` lists the doors (play, replay, leaderboard, solver); `hide` drops the one you are on. Rule: one screen state, one action bar (the score bar is hidden once the game ends; the end screen is the bar then). `RecordsTray` is the records of a grid as one tray that opens its leaderboard. The strip under the grid is the same everywhere: game (moves, solver, restart, records), `/replay` (play, solver, records), `/solver` (play, start solver, records). The solver shows the end screen (`solver` prop) once it has a solution. |
+| Grid actions | [components/gridActions.tsx](../components/gridActions.tsx) | `Action` is the only icon button of grid screens (link or button, same size/hover/ring). `GridActions` lists the doors (play, replay, leaderboard, solver); `hide` drops the one you are on. Rule: one screen state, one action bar (the score bar is hidden once the game ends; the end screen is the bar then). `RecordsTray` is the records of a grid as one tray that opens its leaderboard. Under the grid: game (row 1: moves, tries, restart; row 2: records, solver), `/replay` (play, solver, records), `/solver` (play, start solver, records). The solver shows the end screen (`solver` prop) once it has a solution. |
 | Score sync | `syncMyScores` in [lib/nostr.ts](../lib/nostr.ts) | Copies the scores this key published (other devices, restored key) into the local highscores when missing or better. Run once per page load and after a key import. |
 | UI | [components/](../components) (`grid`, `score`, `endScreen`, `inputList`, `helpScreen`, …) | Presentational; props only, no machine access. |
 | Records | [components/records.tsx](../components/records.tsx) | World / community / own best of a grid with the owner's name; used by the score bar, `/replay` and `/solver` (reads the leaderboard hooks itself). |
@@ -52,7 +52,7 @@ That normalised `url` is used as:
 - the share link suffix (`https://switch.essenlive.xyz/g{url}`);
 - the leaderboard identifier.
 
-Routes: `app/[mode]/page.tsx` is one dynamic route. `mode` is any string; only `"r"` is special (shows the re-roll button, which generates a new random seed). In practice `/g` = a given grid (daily via the `/daily` redirect), `/r` = random.
+Routes: `app/[mode]/page.tsx` is one dynamic route. `mode` is any string; only `"r"` is special (the end screen shows the re-roll button, which generates a new random seed). In practice `/g` = a given grid (daily via the `/daily` redirect), `/r` = random.
 
 ## 4. The state machine
 
