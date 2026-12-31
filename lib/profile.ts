@@ -68,11 +68,18 @@ function setEntry(key: string, url: string, value: unknown, store: Store) {
 // Counts a new try of this grid (call it at the first accepted move) and returns the total.
 // Undefined if unknown: the grid had a record before tries were counted.
 export function startAttempt(url: string, store: Store = localStorage): number | undefined {
-  const count = read<number>(STORAGE_KEYS.attempts, store)[url];
-  if (count === 0 || (count === undefined && readBest(url, store) !== null)) return undefined;
-  const next = (count ?? 0) + 1;
+  const count = readAttempts(url, store);
+  if (count === undefined) return undefined;
+  const next = count + 1;
   setEntry(STORAGE_KEYS.attempts, url, next, store);
   return next;
+}
+
+// Tries of this grid so far, undefined if unknown (same cases as startAttempt).
+export function readAttempts(url: string, store: Store = localStorage): number | undefined {
+  const count = read<number>(STORAGE_KEYS.attempts, store)[url];
+  if (count === 0 || (count === undefined && readBest(url, store) !== null)) return undefined;
+  return count ?? 0;
 }
 
 // Sets or clears the note of the current record

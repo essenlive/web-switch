@@ -11,7 +11,7 @@ import { useSearchParams, useParams, useRouter } from 'next/navigation'
 import { matrixFromParams, growMs } from "@/lib/matrixHelpers"
 import { useToast } from "@/hooks/useToast";
 import { useControls } from '@/hooks/useControls';
-import { readBest, saveHighscore, startAttempt } from "@/lib/profile";
+import { readAttempts, readBest, saveHighscore, startAttempt } from "@/lib/profile";
 import { getRandomString } from "@/lib/utils";
 import { CommunityMessage } from '@/components/communityMessage';
 import { InputList } from '@/components/inputList';
@@ -75,11 +75,14 @@ export default function Page() {
   // Declared before the record effect: a grid solved in one move must be counted first.
   const tries = useRef<number | undefined>(undefined)
   const counted = useRef(false)
+  const [attempts, setAttempts] = useState<number | undefined>(0) // shown under the grid
+  useEffect(() => { setAttempts(readAttempts(url)) }, [url])
   useEffect(() => {
     if (snapshot.context.score === 0) { counted.current = false; return }
     if (counted.current) return
     counted.current = true
     tries.current = startAttempt(url)
+    setAttempts(tries.current)
   }, [snapshot.context.score, url])
 
   // `prior` is the best before this game, for the end screen; `saved` keeps the effect to one run per game
@@ -189,9 +192,9 @@ export default function Page() {
         />
         {!ended && <Score
           className={""}
-          randomUrl={randomUrl}
           restart={restart}
           score={snapshot.context.score}
+          tries={attempts}
           highscore={highscoreLabel}
           url={url}
           growIn={timer ? Math.ceil(Math.max(0, growMs(snapshot.context.canva) - (elapsed - snapshot.context.clockBase)) / 1000) : null}
