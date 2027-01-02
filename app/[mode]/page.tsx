@@ -157,6 +157,12 @@ export default function Page() {
   });
   
 
+  // Time challenge countdown, drawn on the side of the grid that gets the next line (see the grow_canva action)
+  const interval = growMs(snapshot.context.canva)
+  const remaining = Math.min(interval, Math.max(0, interval - (elapsed - snapshot.context.clockBase)))
+  const growSide = snapshot.context.grown % 2 === 0 ? 'top' as const : 'right' as const
+  const growth = timer ? { side: growSide, progress: 1 - remaining / interval, seconds: Math.ceil(remaining / 1000) } : null
+
   const randomUrl = mode === "r" ? `/r?s=${randomString}&cs=${cs || "6x8"}` : null
   const title = `${snapshot.context.timerMode ? "Time challenge" : mode === "g" ? "Daily" : mode === "r" ? "Random" : "Shared"} grid ${cs || "6x8"}${s ? ` · ${s}` : ""}`
   // Score bar shows the best as moves, or as the smallest area reached if it was a lost game
@@ -179,7 +185,9 @@ export default function Page() {
               cursor={snapshot.context.cursor}
               lastMove={snapshot.context.inputList.at(-1) ?? null}
               moveId={snapshot.context.score}
+              growth={growth}
             />
+            {growth && <span className="sr-only">The grid grows at the {growth.side} in {growth.seconds} seconds.</span>}
           </div>
         )}
         <span role="status" className="sr-only">
@@ -209,7 +217,6 @@ export default function Page() {
           tries={attempts}
           highscore={highscoreLabel}
           url={url}
-          growIn={timer ? Math.ceil(Math.max(0, growMs(snapshot.context.canva) - (elapsed - snapshot.context.clockBase)) / 1000) : null}
         />}
       </div>
     </main>
