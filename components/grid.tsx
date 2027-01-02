@@ -20,6 +20,9 @@ const BLOCK_INK = ['', 'text-tile-ink-1', 'text-tile-ink-2', 'text-tile-ink-3', 
 const EASE = [0.16, 1, 0.3, 1] as const; // exponential ease-out
 const DIR = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] } as const;
 type Slide = { x: number, y: number, delay: number }
+// Time challenge: the side that grows next, how far its countdown is (0 to 1) and the seconds left
+export type Growth = { side: 'top' | 'right', progress: number, seconds: number }
+const URGENT = 3 // seconds left from which the gauge turns solid
 
 export const Grid = memo(function Grid({
     canva,
@@ -27,11 +30,12 @@ export const Grid = memo(function Grid({
     cursor,
     lastMove = null,
     moveId = 0,
+    growth = null,
     className,
     ...props
 }: {
     canva: number[][], canvaIndexes: { rows: number[], columns: number[] }, cursor: { x: number, y: number, value: number },
-    lastMove?: Direction | null, moveId?: number, className?: string
+    lastMove?: Direction | null, moveId?: number, growth?: Growth | null, className?: string
 } & Record<string, unknown>) {
     
 
@@ -64,6 +68,16 @@ export const Grid = memo(function Grid({
         return { x: -dx * 60, y: -dy * 60, delay: 0 }
     }
 
+    // The empty border cells of the growing side fill one after the other, toward the corner that holds the seconds.
+    // The cursor tile is left alone; on the right corner it sends the seconds to the other end of the top row.
+    const urgent = !!growth && growth.seconds <= URGENT
+    const fillFor = (x: number, y: number): number | undefined => {
+        if (!growth || isCursor(x, y)) return undefined
+        const [i, n] = growth.side === 'top' ? [y === h + 1 ? x - 1 : -1, w] : [x === w + 1 ? y - 1 : -1, h]
+        return i < 0 || i >= n ? undefined : Math.min(1, Math.max(0, growth.progress * n - i))
+    }
+    const secondsX = isCursor(w + 1, h + 1) ? 0 : w + 1
+
     return (
         <div role="img" aria-label={`Grid of ${h} rows by ${w} columns`} className={cn("grow relative flex items-center justify-center flex-col-reverse  gap-2", className)} {...props}>
 
@@ -87,6 +101,10 @@ export const Grid = memo(function Grid({
                                 value={isCursor(x, y) ? cursor.value : cell}
                                 isCursor={isCursor(x, y)}
                                 slide={slideFor(x, y)}
+                                fill={fillFor(x, y)}
+                                fillUp={growth?.side === 'right'}
+                                seconds={growth && y === h + 1 && x === secondsX ? growth.seconds : undefined}
+                                urgent={urgent}
                                 moveId={moveId}
                                 mountDelay={Math.min((x + y) * 0.025, 0.35)}
                             />
@@ -100,8 +118,9 @@ export const Grid = memo(function Grid({
 })
 
 
-function Tile({ name, size, value, isCursor, slide, moveId, mountDelay }: {
-    name: string, size: string, value: number, isCursor: boolean, slide: Slide | null, moveId: number, mountDelay: number
+function Tile({ name, size, value, isCursor, slide, moveId, mountDelay, fill, fillUp, seconds, urgent }: {
+    name: string, size: string, value: number, isCursor: boolean, slide: Slide | null, moveId: number, mountDelay: number,
+    fill?: number, fillUp: boolean, seconds?: number, urgent: boolean
 }) {
     const Shape = BLOCK_SHAPES[value]
     return (
@@ -126,6 +145,23 @@ function Tile({ name, size, value, isCursor, slide, moveId, mountDelay }: {
             >
                 {Shape && <Shape aria-hidden className="size-1/2" fill="currentColor" strokeWidth={2.5} />}
             </m.div>
+            {/* chrome stays neutral: the gauge is gray, color belongs to the tiles */}
+            {fill !== undefined && (
+                <span className="pointer-events-none absolute inset-0 overflow-hidden rounded-sm">
+                    <span
+                        className={cn("absolute inset-0 transition-transform duration-250 ease-linear motion-reduce:transition-none", fillUp ? "origin-bottom" : "origin-left", urgent ? "bg-muted-foreground" : "bg-muted-foreground/50")}
+                        style={{ transform: fillUp ? `scaleY(${fill})` : `scaleX(${fill})` }}
+                    />
+                </span>
+            )}
+            {seconds !== undefined && (
+                <span
+                    style={{ fontSize: `calc(${size} * 0.4)` }}
+                    className={cn("absolute inset-0 flex items-center justify-center rounded-sm font-bold tabular-nums leading-none", urgent && "bg-muted-foreground text-background")}
+                >
+                    {seconds}s
+                </span>
+            )}
         </m.div>
     )
 }
