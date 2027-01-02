@@ -86,7 +86,7 @@ Facts that matter for extending it:
 2. `useMachine(switchMachine, { input })`. An effect sends `restart_game` whenever `input` changes (and sets a client-only random string, to avoid hydration mismatch).
 3. `useControls` maps keys/swipes to `input_move`; space → `restart_game` with `null`.
 4. On entering `Game_End`: if no local highscore for `context.url` or the new score is lower, store score + inputs in `localStorage`, and if a nickname exists, `publishScore(url, { nickname, inputs })`. Only records are published, because the Nostr event is replaceable and a worse score would overwrite the best.
-5. Render: `EndScreen` when ended, otherwise `Grid`; `Score` bar; `InputList`.
+5. Render: `EndScreen` when ended, otherwise `Grid`; `Score` bar.
 
 ## 6. Score verification ([scoreEvent.ts](../lib/scoreEvent.ts))
 

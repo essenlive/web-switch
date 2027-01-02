@@ -14,7 +14,6 @@ import { useControls } from '@/hooks/useControls';
 import { readAttempts, readBest, saveHighscore, startAttempt } from "@/lib/profile";
 import { getRandomString } from "@/lib/utils";
 import { CommunityMessage } from '@/components/communityMessage';
-import { InputList } from '@/components/inputList';
 import { GestureGuard } from '@/components/gestureGuard';
 import { loadSettings } from '@/lib/communityStorage';
 import { rankOf } from '@/lib/highscores';
@@ -167,7 +166,7 @@ export default function Page() {
     <MotionConfig reducedMotion="user">
     <GestureGuard />
     <main className="grow flex flex-col items-stretch justify-stretch h-full w-full space-y-2">
-      {/* swipes work from the board and the score row, not the scrolling move strip */}
+      {/* swipes work from the board and the score bar */}
       <div className="grow flex flex-col space-y-2" {...gestureHandlers}>
         {!ended && (
           <div className="grow flex flex-col p-4 bg-background rounded-lg">
@@ -212,12 +211,6 @@ export default function Page() {
           url={url}
           growIn={timer ? Math.ceil(Math.max(0, growMs(snapshot.context.canva) - (elapsed - snapshot.context.clockBase)) / 1000) : null}
         />}
-      </div>
-      <div className="bg-background rounded-lg px-4">
-        <InputList 
-          inputList={snapshot.context.inputList}
-          inputIndex={snapshot.context.score - 1} 
-        />
       </div>
     </main>
     </MotionConfig>
